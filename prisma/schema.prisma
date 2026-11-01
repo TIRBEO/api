@@ -695,7 +695,6 @@ model email_deliveries {
   @@map("email_deliveries")
 }
 
-
 // ═══ app_config ════════════════════════════════════════════════════
 
 model AppConfig {
@@ -708,7 +707,6 @@ model AppConfig {
 }
 
 // ═══ Restored feature models (from previous schema) ═════════════════
-
 
 model Blocklist {
   id         String    @id @default(dbgenerated("(gen_random_uuid())::text"))
@@ -731,8 +729,6 @@ model Blocklist {
 
 
 
-
-
 model VerificationLimit {
   id        String   @id @default(dbgenerated("(gen_random_uuid())::text"))
   method    String   @unique
@@ -743,7 +739,6 @@ model VerificationLimit {
 
   @@map("verification_limits")
 }
-
 
 
 // Fixed-window rate-limit counters, the Postgres fallback for the Redis
@@ -801,7 +796,6 @@ model SecurityEvent {
   @@index([severity, createdAt(sort: Desc)], map: "idx_security_events_severity_created")
   @@map("security_events")
 }
-
 
 model UserTipLog {
   id     String   @id @default(dbgenerated("(gen_random_uuid())::text"))
@@ -877,7 +871,6 @@ model emailConfig {
 
   @@map("email_configs")
 }
-
 
 
 

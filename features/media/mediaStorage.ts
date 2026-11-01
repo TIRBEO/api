@@ -3,7 +3,7 @@ export interface StoreMediaResult {
   storedInDb: boolean;
 }
 
-function getR2Env() {
+export function getR2Env() {
   const endpoint = process.env.R2_ENDPOINT || process.env.S3_API_ENDPOINT || process.env.S3_ENDPOINT || '';
   const accessKey = process.env.R2_ACCESS_KEY || process.env.ACCESS_KEY_ID || process.env.S3_ACCESS_KEY || '';
   const secretKey = process.env.R2_SECRET_KEY || process.env.SECRET_ACCESS_KEY || process.env.S3_SECRET_KEY || '';

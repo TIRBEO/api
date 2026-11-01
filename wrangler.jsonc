@@ -4,6 +4,9 @@
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat"],
   "main": "vinext/server/fetch-handler",
+  "hyperdrive": [
+    { "binding": "HYPERDRIVE", "id": "bb591c5711704b778543cbd5bb0c6c56" }
+  ],
   "assets": {
     "directory": "dist/client",
     "not_found_handling": "none",
