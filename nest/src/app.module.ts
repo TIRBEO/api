@@ -6,9 +6,10 @@ import { SecurityModule } from './security/security.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { EmailModule } from './email/email.module';
 import { MiscModule } from './misc/misc.module';
+import { AdminModule } from './admin/admin.module';
 
 @Module({
   controllers: [HealthController],
-  imports: [AuthModule, UsersModule, SecurityModule, NotificationsModule, EmailModule, MiscModule],
+  imports: [AuthModule, UsersModule, SecurityModule, NotificationsModule, EmailModule, MiscModule, AdminModule],
 })
 export class AppModule {}
