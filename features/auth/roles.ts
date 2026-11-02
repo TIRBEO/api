@@ -34,10 +34,10 @@ export const PERMISSION_CATALOGUE: Array<{ key: Permission; label: string; scree
   // Tuesday afternoon and suspending two hundred from one form are different
   // amounts of damage, and the second one needs somebody deciding it is allowed.
   { key: 'people.bulk', label: 'Act on many accounts at once from the directory', screen: '/admin/people/users' },
-  { key: 'groups.read', label: 'See the named sets of accounts', screen: '/admin/directory/groups' },
-  { key: 'groups.manage', label: 'Create, rename and empty a set of accounts', screen: '/admin/directory/groups' },
-  { key: 'units.read', label: 'See the organisational tree', screen: '/admin/directory/units' },
-  { key: 'units.manage', label: 'Create, rename, move and delete an organisational unit', screen: '/admin/directory/units' },
+  { key: 'groups.read', label: 'See the named sets of accounts', screen: '/admin/people/groups' },
+  { key: 'groups.manage', label: 'Create, rename and empty a set of accounts', screen: '/admin/people/groups' },
+  { key: 'units.read', label: 'See the organisational tree', screen: '/admin/people/org-units' },
+  { key: 'units.manage', label: 'Create, rename, move and delete an organisational unit', screen: '/admin/people/org-units' },
   { key: 'appeals.read', label: 'Read appeals', screen: '/admin/helpdesk/appeals' },
   { key: 'appeals.manage', label: 'Uphold or overturn an appeal', screen: '/admin/helpdesk/appeals' },
   { key: 'blocklist.read', label: 'Read the blocklist', screen: '/admin/security/blocks' },
@@ -61,8 +61,8 @@ export const PERMISSION_CATALOGUE: Array<{ key: Permission; label: string; scree
   { key: 'data.manage', label: 'Change a row in the database from the console', screen: '/admin/system/records' },
   // A machine credential is not a screen feature — minting one opens a door that
   // stays open after the person who made it goes home, so it is its own pair.
-  { key: 'keys.read', label: 'See which machine credentials exist', screen: '/admin/resources/keys' },
-  { key: 'keys.manage', label: 'Mint and revoke a machine credential', screen: '/admin/resources/keys' },
+  { key: 'keys.read', label: 'See which machine credentials exist', screen: '/admin/access/api-keys' },
+  { key: 'keys.manage', label: 'Mint and revoke a machine credential', screen: '/admin/access/api-keys' },
   { key: 'settings.read', label: 'Read the organization and directory settings', screen: '/admin/system/organization' },
   { key: 'settings.manage', label: 'Change the organization and directory settings', screen: '/admin/system/organization' },
   { key: 'exports.read', label: 'See what was exported, and take the file back', screen: '/admin/reports/exports' },
