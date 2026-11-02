@@ -128,6 +128,43 @@ export async function listDevices(filter: DeviceFilter = {}) {
   return { rows, total, page, limit };
 }
 
+/* One record by id, shaped exactly like its list row so the console maps it with
+   the same mapper. The secret columns stay out of every select, here included. */
+export async function getDevice(id: string) {
+  return prisma.userDevice.findUnique({
+    where: { id },
+    select: { id: true, userId: true, deviceName: true, userAgent: true, ipAddress: true, location: true, status: true, createdAt: true, lastUsedAt: true, user: ACTOR },
+  });
+}
+
+export async function getSession(id: string) {
+  const now = new Date();
+  const row = await prisma.userSession.findUnique({
+    where: { id },
+    select: { id: true, userId: true, deviceName: true, userAgent: true, ipAddress: true, location: true, status: true, createdAt: true, lastUsedAt: true, expiresAt: true, revokedAt: true, user: ACTOR },
+  });
+  if (!row) return null;
+  return { ...row, live: row.status === 'active' && !row.revokedAt && row.expiresAt > now, endedBy: row.revokedAt ? 'revoked' : row.expiresAt <= now ? 'expired' : null };
+}
+
+export async function getPasskey(id: string) {
+  const row = await prisma.passkey.findUnique({
+    where: { id },
+    select: { id: true, userId: true, deviceName: true, transports: true, counter: true, createdAt: true, lastUsedAt: true, user: ACTOR },
+  });
+  return row ? { ...row, counter: row.counter.toString() } : null;
+}
+
+export async function getPush(id: string) {
+  const row = await prisma.pushSubscription.findUnique({
+    where: { id },
+    select: { id: true, userId: true, endpoint: true, userAgent: true, createdAt: true, lastUsedAt: true, user: ACTOR },
+  });
+  if (!row) return null;
+  const { endpoint, ...rest } = row;
+  return { ...rest, provider: providerOf(endpoint), hasKeys: true };
+}
+
 /** Sessions, newest activity first.
  *
  *  `live` is computed here rather than trusted from `status`, because the two

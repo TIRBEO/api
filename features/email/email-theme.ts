@@ -33,22 +33,20 @@ export const LINE = '#DADCE0';
 /** The hairline the card itself wears. */
 export const EDGE = '#DADCE0';
 
-export const BTN = '#1A73E8';
-export const LINK = '#1A73E8';
+export const BTN = '#0A84FF';
+export const LINK = '#0A84FF';
 export const DANGER = '#D93025';
+/* The palette is restrained by design: one action blue, one danger red, and a
+   graphite neutral for everything informational. The old per-family hues below
+   are kept only so any stray reference still resolves; TONE_BAND no longer uses
+   them for bands. */
 export const WARN = '#E8710A';
-/* Green belongs to a person. It is the colour of the two support mails, which
-   are the only ones in the set that somebody wrote by hand — so a reader who
-   sees green in an inbox knows a human answered, not a job finished. */
 export const SUPPORT = '#188038';
-/** A finished job, a changed setting: teal, so it stays a calm "done" and does
-    not compete with the green above it. */
 export const SUCCESS = '#00838F';
 /** Neutral band for a mail that is neither an action nor an alarm. */
 export const INFO = '#5F6368';
-/** The band for the mails that are Tirbeo talking about itself. */
+/** Retired per-family colours — no longer used for bands. */
 export const BRAND = '#673AB7';
-/** The band for a first mail to a new account. */
 export const WELCOME = '#3949AB';
 
 export const RADIUS_CARD = '8px';

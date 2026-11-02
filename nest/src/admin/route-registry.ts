@@ -8,6 +8,7 @@ import * as AdminAnnOpens from '@/app/api/admin/announcements/opens/route';
 import * as AdminAnnStats from '@/app/api/admin/announcements/stats/route';
 import * as AdminAnnUsers from '@/app/api/admin/announcements/users/route';
 import * as AdminAppeals from '@/app/api/admin/appeals/route';
+import * as AdminAppealById from '@/app/api/admin/appeals/[id]/route';
 import * as AdminAudit from '@/app/api/admin/audit/route';
 import * as AdminAuthorize from '@/app/api/admin/authorize/route';
 import * as AdminChangePassword from '@/app/api/admin/change-password/route';
@@ -20,12 +21,14 @@ import * as AdminEmailSend from '@/app/api/admin/email/send/route';
 import * as AdminEmailTemplates from '@/app/api/admin/email/templates/route';
 import * as AdminEmailTemplateById from '@/app/api/admin/email/templates/[id]/route';
 import * as AdminHeartbeat from '@/app/api/admin/heartbeat/route';
+import * as AdminMonitorCatchAll from '@/app/api/admin/monitor/[[...action]]/route';
 import * as AdminLogin from '@/app/api/admin/login/route';
 import * as AdminLogout from '@/app/api/admin/logout/route';
 import * as AdminMaintenance from '@/app/api/admin/maintenance/route';
 import * as AdminMe from '@/app/api/admin/me/route';
 import * as AdminMeAppearance from '@/app/api/admin/me/appearance/route';
 import * as AdminNotifications from '@/app/api/admin/notifications/route';
+import * as AdminNotificationsById from '@/app/api/admin/notifications/[id]/route';
 import * as AdminNotificationsPrefs from '@/app/api/admin/notifications/prefs/route';
 import * as AdminPasskeyOptions from '@/app/api/admin/passkey/options/route';
 import * as AdminPasskeys from '@/app/api/admin/passkeys/route';
@@ -43,8 +46,15 @@ import * as AdminStaff from '@/app/api/admin/staff/route';
 import * as AdminStaffRoles from '@/app/api/admin/staff/roles/route';
 import * as AdminStats from '@/app/api/admin/stats/route';
 import * as AdminSupport from '@/app/api/admin/support/route';
+import { adminFeedbackHandler } from '@/features/feedback/feedbackHandlers';
 import * as AdminSupportByRef from '@/app/api/admin/support/[ref]/route';
+import * as AdminDeviceById from '@/app/api/admin/devices/[id]/route';
+import * as AdminSessionById from '@/app/api/admin/sessions/[id]/route';
+import * as AdminPasskeyById from '@/app/api/admin/passkeys/[id]/route';
+import * as AdminPushById from '@/app/api/admin/push/[id]/route';
 import * as AdminSecBlockTarget from '@/app/api/admin/security/blocks/[targetType]/[targetId]/route';
+import * as AdminUsersCatchAll from '@/app/api/admin/users/[[...action]]/route';
+import * as AdminUserPassword from '@/app/api/admin/users/[id]/password/route';
 import * as AdminVerificationLimits from '@/app/api/admin/verification-limits/route';
 import * as AdminVerify2fa from '@/app/api/admin/verify-2fa/route';
 
@@ -97,16 +107,20 @@ export const ADMIN_LITERAL: Array<[string, RouteModule]> = [
   ['admin/staff', AdminStaff],
   ['admin/staff/roles', AdminStaffRoles],
   ['admin/stats', AdminStats],
+  ['admin/feedback', { GET: adminFeedbackHandler }],
   ['admin/support', AdminSupport],
   ['admin/verification-limits', AdminVerificationLimits],
   ['admin/verify-2fa', AdminVerify2fa],
 ];
 
 /* Param routes: matched by regex over the path; captures become the `params` object the
- * Next handler expects ({ id }, { ref }, { targetType, targetId }). */
+ * Next handler expects ({ id }, { ref }, { targetType, targetId }). A `rest` key captures
+ * its group split on '/' — that is how Next models optional catch-all segments. */
+export type ParamKey = string | { name: string; rest?: boolean };
+
 export interface AdminParamEntry {
   pattern: RegExp;
-  keys: string[];
+  keys: ParamKey[];
   module: RouteModule;
 }
 
@@ -114,6 +128,18 @@ export interface AdminParamEntry {
  * its `keys` line up with the capture groups so we can rebuild Next's `{ params }`. */
 export const ADMIN_PARAMS: AdminParamEntry[] = [
   { pattern: /^admin\/email\/templates\/([^/]+)$/, keys: ['id'], module: AdminEmailTemplateById },
+  { pattern: /^admin\/appeals\/([^/]+)$/, keys: ['id'], module: AdminAppealById },
+  { pattern: /^admin\/devices\/([^/]+)$/, keys: ['id'], module: AdminDeviceById },
+  { pattern: /^admin\/sessions\/([^/]+)$/, keys: ['id'], module: AdminSessionById },
+  { pattern: /^admin\/passkeys\/([^/]+)$/, keys: ['id'], module: AdminPasskeyById },
+  { pattern: /^admin\/push\/([^/]+)$/, keys: ['id'], module: AdminPushById },
   { pattern: /^admin\/support\/([^/]+)$/, keys: ['ref'], module: AdminSupportByRef },
   { pattern: /^admin\/security\/blocks\/([^/]+)\/([^/]+)$/, keys: ['targetType', 'targetId'], module: AdminSecBlockTarget },
+  // Single-segment param routes must be tried before the optional catch-alls below,
+  // whose first ([^/]+) group would otherwise swallow e.g. admin/users/<id>/password.
+  { pattern: /^admin\/notifications\/([^/]+)$/, keys: ['id'], module: AdminNotificationsById },
+  { pattern: /^admin\/users\/([^/]+)\/password$/, keys: ['id'], module: AdminUserPassword },
+  // Optional catch-alls: action is Next's string[] (possibly empty).
+  { pattern: /^admin\/monitor(?:\/(.*))?$/, keys: [{ name: 'action', rest: true }], module: AdminMonitorCatchAll },
+  { pattern: /^admin\/users(?:\/(.*))?$/, keys: [{ name: 'action', rest: true }], module: AdminUsersCatchAll },
 ];

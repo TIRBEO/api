@@ -1,7 +1,6 @@
 import { getDashboardBaseUrl, prodSafeEnvUrl } from '@/config/app-urls';
 import { TIRBEO_MAIL_DOMAIN } from '@/features/identity/tirbeo-domain';
 import {
-  BRAND,
   BTN,
   CARD,
   DANGER,
@@ -15,12 +14,8 @@ import {
   MUTED,
   PAGE,
   PLATE,
-  SUPPORT,
-  SUCCESS,
   TEXT,
   TEXT_2,
-  WELCOME,
-  WARN,
 } from '@/features/email/email-theme';
 
 /**
@@ -232,21 +227,21 @@ export type Tone =
 /**
  * What the mail is, in one colour and one word.
  *
- * The band is the reader's sort key: before any sentence is read, blue means
- * "a code", red means "your account is at risk", orange means "something
- * changed that you should look at", green means "it finished". Every band is
- * dark enough to hold white type at headline weight, because a band you cannot
- * read the headline on is decoration, not information.
+ * The band is deliberately restrained: Tirbeo blue for anything that asks for
+ * action or carries a code, red only where an account is genuinely at risk, and
+ * a neutral graphite for informational mail. Decorative per-family hues (the old
+ * purple/indigo/teal/green/orange) are gone — the headline text says what the
+ * mail is about; the band only signals severity. Every band holds white type.
  */
 const TONE_BAND: Record<Tone, string> = {
   otp: BTN,
   security: DANGER,
-  warning: WARN,
-  success: SUCCESS,
+  warning: INFO,
+  success: INFO,
   info: INFO,
-  brand: BRAND,
-  welcome: WELCOME,
-  support: SUPPORT,
+  brand: BTN,
+  welcome: BTN,
+  support: BTN,
 };
 
 /** Every template's family, resolved by name at render time so no template
