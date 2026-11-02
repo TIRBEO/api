@@ -11,7 +11,18 @@ import { NONADMIN_LITERAL, NONADMIN_PARAMS } from './nonadmin-registry';
 export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 type Handler = (request: NextRequest, ctx?: any) => Promise<Response>;
 type RouteModule = Partial<Record<Method, Handler>>;
-interface ParamEntry { pattern: RegExp; keys: string[]; module: RouteModule; }
+type ParamKey = string | { name: string; rest?: boolean };
+interface ParamEntry { pattern: RegExp; keys: ParamKey[]; module: RouteModule; }
+
+function buildParams(keys: ParamKey[], match: RegExpMatchArray): Record<string, unknown> {
+  const params: Record<string, unknown> = {};
+  keys.forEach((k, i) => {
+    const raw = match[i + 1];
+    if (typeof k === 'string') params[k] = decodeURIComponent(raw);
+    else params[k.name] = raw ? raw.split('/').map(decodeURIComponent) : [];
+  });
+  return params;
+}
 
 const LITERALS = new Map<string, RouteModule>([...(ADMIN_LITERAL as [string, RouteModule][]), ...NONADMIN_LITERAL]);
 const PARAMS: ParamEntry[] = [...ADMIN_PARAMS, ...NONADMIN_PARAMS];
@@ -30,9 +41,7 @@ export function dispatchApiPath(path: string, method: string, req: any, res: any
         const mt = path.match(entry.pattern);
         if (mt) {
           known = true;
-          const params: Record<string, string> = {};
-          entry.keys.forEach((k, i) => { params[k] = decodeURIComponent(mt[i + 1]); });
-          ctx = { params: Promise.resolve(params) };
+          ctx = { params: Promise.resolve(buildParams(entry.keys, mt)) };
           handler = entry.module[m];
           break;
         }

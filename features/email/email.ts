@@ -6,7 +6,7 @@ import { getBranding } from '@/features/branding/branding';
 import { getApiBaseUrl, getDashboardBaseUrl } from '@/config/app-urls';
 import { createTtlCache } from '@/infrastructure/cache';
 import { unsubscribeSection } from '@/features/email/email-fragments';
-import { usesBrevo } from '@/features/email/email-classification';
+import { usesBrevo, BREVO_TEMPLATE_SENDER } from '@/features/email/email-classification';
 import {
   EMAIL_CACHE_KEYS,
   EMAIL_CACHE_TTL,
@@ -469,7 +469,10 @@ export async function sendEmail(
      (`usesBrevo` refuses them), so a code or a reset stays on Resend even if
      an admin adds its name to the marketing set. */
   const brevoKey = process.env.BREVO_API_KEY || '';
-  if (provider === 'resend' && brevoKey && usesBrevo(options?.templateName)) {
+  /* When Brevo is configured it carries the whole marketing/digest family,
+     even if ops left the panel's provider on resend — that is what routes the
+     mail to Brevo's authenticated branded senders (see BREVO_SENDER_BY_DOMAIN). */
+  if (brevoKey && usesBrevo(options?.templateName)) {
     provider = 'brevo';
   }
 
@@ -515,6 +518,18 @@ export async function sendEmail(
     if (!fromEmail.toLowerCase().endsWith(`@${brevoDomain}`)) {
       fromEmail = `${local}@${brevoDomain}`;
     }
+    /* Digest-family mail names its own sender: the recurring mail a reader
+       meets by cadence should originate from an address that says what it is
+       (digests@), not inherit whoever triggered the sweep (team@), so filters
+       and reply rules can trust one local part per mail family. */
+    const DIGEST_LOCALS: Record<string, string> = {
+      notification_digest: 'digests',
+      weekly_summary: 'digests',
+    };
+    const digestLocal = DIGEST_LOCALS[options?.templateName || ''];
+    if (digestLocal && fromEmail.toLowerCase().endsWith(`@${brevoDomain}`)) {
+      fromEmail = `${digestLocal}@${brevoDomain}`;
+    }
   } else if (provider !== 'smtp') {
     fromEmail = verifiedSender(fromEmail);
   }
@@ -547,7 +562,7 @@ export async function sendEmail(
       to, fromEmail, fromName, subject, htmlBody, options?.replyTo, options?.headers,
     );
   } else if (provider === 'brevo') {
-    result = await sendViaBrevo(brevoKey, to, fromEmail, fromName, subject, htmlBody, options?.replyTo, options?.headers);
+    result = await sendViaBrevo(brevoKey, to, fromEmail, fromName, subject, htmlBody, options?.replyTo, options?.headers, options?.templateName);
   } else {
     result = await sendViaResend(apiKey, to, fromEmail, fromName, subject, htmlBody, options?.replyTo, options?.headers);
   }
@@ -749,6 +764,19 @@ async function sendViaSmtp(smtp: SmtpSettings, to: string, fromEmail: string, fr
 /* Brevo transactional REST (v3/smtp/email). Raw fetch, no SDK: the same call
    shape works in Node and on Workers, and the API key rides a header so it
    never lands in a URL log line. Single-recipient only, like Resend. */
+
+/* The senders verified in the Brevo account, one per authenticated domain.
+   A sender that is not in this list sends as its domain's entry below; an
+   unknown domain falls back to the updates sender, which has always worked.
+   `name` must match the sender identity registered in Brevo — the API refuses
+   an address whose verified sender carries a different name. */
+const BREVO_SENDER_BY_DOMAIN: Record<string, { email: string; name: string }> = {
+  'marketing.tirbeo.com': { email: 'mails@marketing.tirbeo.com', name: 'Tirbeo Products' },
+  'digests.tirbeo.com': { email: 'updates@digests.tirbeo.com', name: 'Tirbeo Digests' },
+  'updates.tirbeo.com': { email: 'mails@updates.tirbeo.com', name: 'Tirbeo Mails' },
+  'tirbeo.com': { email: 'company@tirbeo.com', name: 'Tirbeo Externals' },
+};
+
 async function sendViaBrevo(
   apiKey: string,
   to: string,
@@ -758,16 +786,42 @@ async function sendViaBrevo(
   html: string,
   replyTo?: string,
   headers?: Record<string, string>,
+  templateName?: string,
 ): Promise<EmailResult> {
+  /* Pick the verified Brevo sender for this mail: the template's assigned
+     domain first (product news on marketing, digests on digests), else the
+     sender matching the requested address's domain, else the branded default.
+     A verified sender is pinned to one exact address+name pair in Brevo, so
+     the canonical pair always goes out as registered. */
+  const assigned = templateName ? BREVO_TEMPLATE_SENDER[templateName] : undefined;
+  const requestedDomain = (fromEmail.split('@')[1] || '').toLowerCase();
+  const defaultDomain = (process.env.BREVO_FROM_DOMAIN || 'updates.tirbeo.com').trim().toLowerCase();
+  const senderKey = (assigned && BREVO_SENDER_BY_DOMAIN[assigned])
+    ? assigned
+    : BREVO_SENDER_BY_DOMAIN[requestedDomain]
+      ? requestedDomain
+      : defaultDomain;
+  const sender = BREVO_SENDER_BY_DOMAIN[senderKey] ?? BREVO_SENDER_BY_DOMAIN['updates.tirbeo.com'];
   const body: Record<string, any> = {
-    sender: { name: fromName || 'Tirbeo', email: fromEmail },
+    sender: { name: sender.name, email: sender.email },
     to: [{ email: to }],
     subject,
     htmlContent: html,
     textContent: htmlToText(html),
   };
   if (replyTo) body.replyTo = { email: replyTo };
-  if (headers && Object.keys(headers).length) body.headers = headers;
+  /* Brevo's v3 transactional endpoint has no generic custom-headers field, so
+     the RFC 8058 one-click pair must ride its dedicated keys; anything else
+     still goes through `headers`. */
+  if (headers && Object.keys(headers).length) {
+    const unsub = headers['List-Unsubscribe'];
+    if (unsub) {
+      body.unsubUrl = unsub.replace(/^<|>$/g, '');
+      if (headers['List-Unsubscribe-Post']) body.unsubDescription = 'List-Unsubscribe=One-Click';
+    } else {
+      body.headers = headers;
+    }
+  }
 
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {

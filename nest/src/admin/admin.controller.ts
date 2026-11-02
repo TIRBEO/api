@@ -27,8 +27,12 @@ export class AdminController {
       for (const entry of ADMIN_PARAMS) {
         const m = path.match(entry.pattern);
         if (m) {
-          const params: Record<string, string> = {};
-          entry.keys.forEach((k, i) => { params[k] = decodeURIComponent(m[i + 1]); });
+          const params: Record<string, unknown> = {};
+          entry.keys.forEach((k, i) => {
+            const raw = m[i + 1];
+            if (typeof k === 'string') params[k] = decodeURIComponent(raw);
+            else params[k.name] = raw ? raw.split('/').map(decodeURIComponent) : [];
+          });
           // Next passes params as a Promise-like resolved inside the handler.
           ctx = { params: Promise.resolve(params) };
           handler = entry.module[method];

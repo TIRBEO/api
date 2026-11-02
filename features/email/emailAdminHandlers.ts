@@ -170,6 +170,17 @@ export async function emailTestHandler(request: NextRequest) {
 
     const result = await (async () => {
       const { sendTemplateEmail } = await import('@/features/email/email');
+      const { usesBrevo } = await import('@/features/email/email-classification');
+      /* The panel can also exercise a provider route: a template the Brevo
+         routing would carry (digests, product mail, tips) goes out exactly
+         as a broadcast would — through Brevo from the branded subdomain.
+         Restricted to that set on purpose: an admin testing 'login_otp'
+         would be sending a live OTP-shaped mail to an arbitrary address.
+         Falls back to admin_test on Resend when the name is unknown. */
+      const t = (parsed.data.templateName || '').trim();
+      if (t && t !== 'admin_test' && usesBrevo(t)) {
+        return sendTemplateEmail(parsed.data.to, t, { sentFor: 'the admin panel email settings' });
+      }
       return sendTemplateEmail(parsed.data.to, 'admin_test', { sentFor: 'the admin panel email settings' });
     })();
     return NextResponse.json({ ...result, diagnostics });
@@ -342,7 +353,11 @@ export async function adminEmailReplyHandler(request: NextRequest) {
               type: 'support',
               title: 'The team replied to your request',
               body: said.slice(0, 180),
-              link: '/settings/account-status/history',
+              link: `/support/thread/${encodeURIComponent(refCode)}`,
+              /* The reply mail above is this answer. Letting the notification
+                 send its own copy too is how one reply arrived twice, and the
+                 second copy only quoted the notification, not the thread. */
+              skipEmail: true,
               metadata: { refCode, subject },
             }).catch(() => {});
           }

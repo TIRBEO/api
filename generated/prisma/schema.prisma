@@ -1,0 +1,864 @@
+generator client {
+  provider     = "prisma-client-js"
+  output       = "../generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ═══ The account ═══════════════════════════════════════════════════
+
+enum UserStatusKind {
+  active
+  restricted
+  banned
+  suspended
+  deactivated
+  deletion_pending
+  deleted
+
+  @@map("user_status_kind")
+}
+
+// The account row holds ONLY identity + lifecycle + timestamps. Every other
+// concern has exactly one home: profile → user_profile (+ users.username),
+// preferences → user_preferences, contact addresses → user_email/user_phone,
+// 2FA & password policy → user_security, OAuth links → user_preferences.misc.oauth,
+// enforcement → status + user_restrictions/user_status_events,
+// deletion → status + user_deletion_requests.
+model User {
+  id           String         @id @default(dbgenerated("(gen_random_uuid())::text"))
+  username     String?        @unique
+  email        String         @unique
+  passwordHash String         @default("") @map("password_hash")
+  status       UserStatusKind @default(active)
+  isAdmin      Boolean        @default(false) @map("is_admin")
+
+  lastActiveAt DateTime? @map("last_active_at") @db.Timestamptz(6)
+  lastLoginAt  DateTime? @map("last_login_at") @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  /**
+   * Which organisational unit the account belongs to. Nullable, and a delete
+   * that leaves a unit is refused rather than clearing this — see OrgUnit.
+   */
+  orgUnitId    String?   @map("org_unit_id")
+
+  profile            UserProfile?
+  preferences        UserPreferences?
+  emails             UserEmail[]
+  phone              UserPhone?
+  security           UserSecurity?
+  passkeys           Passkey[]
+  sessions           UserSession[]
+  devices            UserDevice[]
+  statusEvents       UserStatusEvent[]
+  deactivation       UserDeactivation?
+  deletionRequest    UserDeletionRequest?
+  restrictions       UserRestriction[]
+  appeals            UserAppeal[]
+  activityEvents     ActivityEvent[]
+  dataExportRequests DataExportRequest[]
+  notifications      Notification[]
+  logins             UserLogin[]
+  emailJobs          email_jobs[]
+  otps               Otp[]
+  blockedRecords     Blocklist[]
+  securityEvents     SecurityEvent[]
+  pushSubscriptions  PushSubscription[]
+  tipLogs            UserTipLog[]
+  tirbeoIdentities   TirbeoIdentity[]
+  staffRole          StaffRole?           @relation("StaffRoleHolder")
+  grantedRoles       StaffRole[]          @relation("StaffRoleGranter")
+  orgUnit            OrgUnit?             @relation("OrgUnitMembership", fields: [orgUnitId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  groupMemberships   GroupMember[]        @relation("GroupMembership")
+  groupAdditions     GroupMember[]        @relation("GroupMemberAdder")
+  groupsCreated      UserGroup[]          @relation("GroupCreator")
+  orgUnitsCreated    OrgUnit[]            @relation("OrgUnitCreator")
+  apiKeysCreated     ApiKey[]             @relation("ApiKeyCreator")
+  apiKeysRevoked     ApiKey[]             @relation("ApiKeyRevoker")
+
+  @@index([status], map: "idx_users_status")
+  @@index([createdAt], map: "idx_users_created")
+  @@index([lastActiveAt], map: "idx_users_last_active")
+  @@index([orgUnitId], map: "idx_users_org_unit")
+  @@map("users")
+}
+
+/**
+ * Which kind of staff an account is.
+ * `is_admin` says a person may open the console; this says what they may do in
+ * it. The role names are validated in code against the registry in
+ * `features/auth/roles.ts` rather than by a database CHECK, because adding a
+ * role is a code change anyway — a new screen has to be written for it to be
+ * worth having.
+ * One row per person, one role each. Overlapping roles would need a second
+ * table and an answer to "what does the union of these two do" that nobody has
+ * asked yet.
+ */
+model StaffRole {
+  userId    String   @id @map("user_id")
+  role      String
+  grantedBy String?  @map("granted_by")
+  note      String?
+  grantedAt DateTime @default(now()) @map("granted_at") @db.Timestamptz(6)
+
+  user          User  @relation("StaffRoleHolder", fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  grantedByUser User? @relation("StaffRoleGranter", fields: [grantedBy], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([role], map: "idx_staff_roles_role")
+  @@index([grantedBy], map: "idx_staff_roles_granted_by")
+  @@map("staff_roles")
+}
+
+// ═══ The directory: groups, units, keys ════════════════════════════
+
+/**
+ * A named collection of accounts — "Support rota", "Beta testers", "EU staff".
+ * A group is not an access rule and not a team: it changes nothing on its own
+ * and grants nothing. It exists so an operator can act on a set of accounts
+ * without pasting forty ids into a form, and so a screen can answer "who is in
+ * this". Enforcement still reads `users.status` and the role registry; nothing
+ * here is consulted when somebody signs in, which is why deleting a group is
+ * safe.
+ * Nesting is one group inside another. `parent_id` is nullable and a cycle is
+ * refused in the handler (`features/admin/groups.ts`) rather than by the
+ * database, because Postgres has no way to say "this tree must stay a tree" —
+ * a recursive CHECK is not available, and a depth cap alone would still let an
+ * A→B→A loop be written at depth two.
+ */
+model UserGroup {
+  id          String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  name        String
+  description String?
+  parentId    String?  @map("parent_id")
+  createdBy   String?  @map("created_by")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  parent   UserGroup?    @relation("UserGroupTree", fields: [parentId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  children UserGroup[]   @relation("UserGroupTree")
+  members  GroupMember[] @relation("GroupContainer")
+  // This group sitting inside another one. Both sides of a membership row are
+  // optional, so a group that is only ever a container has zero of these.
+  nestedAs GroupMember[] @relation("GroupNesting")
+  addedBy  User?         @relation("GroupCreator", fields: [createdBy], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([parentId], map: "idx_user_groups_parent")
+  @@index([name], map: "idx_user_groups_name")
+  @@map("user_groups")
+}
+
+/**
+ * One account or one nested group inside one group.
+ * The two unique pairs are nullable *on purpose*, and that is what makes the
+ * table hold both kinds of member. Postgres treats a NULL as distinct from
+ * every other NULL, so `@@unique([groupId, userId])` says nothing about rows
+ * where `user_id` is NULL — those are the nested groups, and they are held to
+ * be unique by the *other* pair instead. Each row populates exactly one of the
+ * two, checked in the handler.
+ * A partial unique index would have been tidier, but `db push` does not create
+ * partial indexes from a schema, so a hand-written migration nobody wrote
+ * would be the only way to get one. Two nullable pairs is the same guarantee
+ * in the vocabulary the workflow has.
+ */
+model GroupMember {
+  id            String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  groupId       String   @map("group_id")
+  userId        String?  @map("user_id")
+  memberGroupId String?  @map("member_group_id")
+  note          String?
+  addedBy       String?  @map("added_by")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  group       UserGroup  @relation("GroupContainer", fields: [groupId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  user        User?      @relation("GroupMembership", fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  memberGroup UserGroup? @relation("GroupNesting", fields: [memberGroupId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  addedByUser User?      @relation("GroupMemberAdder", fields: [addedBy], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@unique([groupId, userId], map: "uq_group_members_group_user")
+  @@unique([groupId, memberGroupId], map: "uq_group_members_group_child")
+  @@index([userId], map: "idx_group_members_user")
+  @@index([memberGroupId], map: "idx_group_members_child")
+  @@map("group_members")
+}
+
+/**
+ * Where an account sits in the organisation: a department, an office, a
+ * subsidiary. One unit per account, `users.org_unit_id`.
+ * Deliberately not the same thing as a group. A unit describes the company;
+ * membership is decided by HR and changes when somebody moves jobs. A group
+ * describes a decision an operator made this week. Collapsing them would make
+ * an org chart that grants nothing but looks like it does, so they are two
+ * tables that read differently on a screen.
+ * Deleting a unit that still has accounts or children is refused rather than
+ * cascaded — see `features/admin/orgUnits.ts`. A cascade here would quietly
+ * re-home thousands of accounts into "no unit", and the operator would find
+ * out from somebody's report six weeks later.
+ */
+model OrgUnit {
+  id          String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  name        String
+  description String?
+  parentId    String?  @map("parent_id")
+  createdBy   String?  @map("created_by")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  parent   OrgUnit?  @relation("OrgUnitTree", fields: [parentId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  children OrgUnit[] @relation("OrgUnitTree")
+  users    User[]    @relation("OrgUnitMembership")
+  addedBy  User?     @relation("OrgUnitCreator", fields: [createdBy], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([parentId], map: "idx_org_units_parent")
+  @@index([name], map: "idx_org_units_name")
+  @@map("org_units")
+}
+
+/**
+ * A credential a machine can present instead of a person's session.
+ * There is no code path that accepts one yet — `getSession` reads the session
+ * cookie and a bearer JWT, and nothing reads this table. What exists here is
+ * the record and its lifecycle: mint, list, revoke. The console has to say
+ * exactly that, because a screen that offers a key with no consumer teaches an
+ * operator that the product has an API it does not have.
+ * Only the argon2id hash of the secret is stored, beside a short `prefix` to
+ * recognise it by, so the clear secret can be shown once at creation and never
+ * reconstructed. A prefix cannot authenticate anything: it is eight characters
+ * of a much longer string, stored so two keys can be told apart on a screen.
+ */
+model ApiKey {
+  id         String    @id @default(dbgenerated("(gen_random_uuid())::text"))
+  name       String
+  prefix     String
+  secretHash String    @map("secret_hash")
+  scopes     Json      @default("[]")
+  lastUsedAt DateTime? @map("last_used_at") @db.Timestamptz(6)
+  lastUsedIp String?   @map("last_used_ip")
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(6)
+  revokedBy  String?   @map("revoked_by")
+  createdBy  String?   @map("created_by")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  creator User? @relation("ApiKeyCreator", fields: [createdBy], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  revoker User? @relation("ApiKeyRevoker", fields: [revokedBy], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@unique([prefix], map: "uq_api_keys_prefix")
+  @@index([revokedAt], map: "idx_api_keys_revoked")
+  @@index([createdAt], map: "idx_api_keys_created")
+  @@map("api_keys")
+}
+
+// ═══ user.profile ══════════════════════════════════════════════════
+
+model UserProfile {
+  userId     String    @id @map("user_id")
+  name       String?
+  bio        String?
+  gender     String?
+  birthday   DateTime? @db.Date
+  photoUrl   String?   @map("photo_url")
+  bannerUrl  String?   @map("banner_url")
+  pronouns   String?
+  location   String?
+  website    String?
+  jobRole    String?   @map("job_role")
+  jobCompany String?   @map("job_company")
+  jobPlace   String?   @map("job_place")
+  jobStarted String?   @map("job_started")
+  skills     Json      @default("[]")
+  followers  Int       @default(0)
+  following  Int       @default(0)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_profile")
+}
+
+// ═══ user.preferences ══════════════════════════════════════════════
+
+model UserPreferences {
+  userId     String   @id @map("user_id")
+  appearance Json     @default("{}")
+  notif      Json     @default("{}")
+  privacy    Json     @default("{}")
+  misc       Json     @default("{}")
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_preferences")
+}
+
+// ═══ user.email ════════════════════════════════════════════════════
+
+model UserEmail {
+  id         String    @id @default(dbgenerated("(gen_random_uuid())::text"))
+  userId     String    @map("user_id")
+  address    String
+  kind       String    @default("primary") // primary | secondary | recovery
+  verifiedAt DateTime? @map("verified_at") @db.Timestamptz(6)
+  isDefault  Boolean   @default(false) @map("is_default")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, address])
+  @@index([userId], map: "idx_user_email_user")
+  @@index([address], map: "idx_user_email_address")
+  @@map("user_email")
+}
+
+model UserPhone {
+  userId     String    @id @map("user_id")
+  number     String?
+  verifiedAt DateTime? @map("verified_at") @db.Timestamptz(6)
+  updatedAt  DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_phone")
+}
+
+// ═══ user.security ═════════════════════════════════════════════════
+
+model UserSecurity {
+  userId        String   @id @map("user_id")
+  totpSecret    String?  @map("totp_secret")
+  totpEnabled   Boolean  @default(false) @map("totp_enabled")
+  backupCodes   Json     @default("[]") @map("backup_codes")
+  mustChangePw  Boolean  @default(false) @map("must_change_pw")
+  saveLoginInfo Boolean  @default(true) @map("save_login_info")
+  require2FA    Boolean  @default(false) @map("require_2fa")
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_security")
+}
+
+model Passkey {
+  id               String    @id @default(dbgenerated("(gen_random_uuid())::text"))
+  userId           String    @map("user_id")
+  credentialId     String    @unique @map("credential_id")
+  credentialPubkey Bytes     @map("credential_pubkey")
+  counter          BigInt    @default(0)
+  transports       String?
+  deviceName       String?   @map("device_name")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastUsedAt       DateTime? @map("last_used_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "idx_passkeys_user")
+  @@map("passkeys")
+}
+
+model UserSession {
+  id         String          @id @default(dbgenerated("(gen_random_uuid())::text"))
+  userId     String          @map("user_id")
+  tokenHash  String          @map("token_hash")
+  status     session_status? @default(active)
+  ipAddress  String?         @map("ip_address")
+  userAgent  String?         @map("user_agent")
+  deviceName String?         @map("device_name")
+  location   String?
+  createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastUsedAt DateTime?       @map("last_used_at") @db.Timestamptz(6)
+  expiresAt  DateTime        @map("expires_at") @db.Timestamptz(6)
+  revokedAt  DateTime?       @map("revoked_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "idx_user_sessions_user")
+  @@index([tokenHash], map: "idx_user_sessions_hash")
+  @@index([expiresAt], map: "idx_user_sessions_expires")
+  @@map("user_sessions")
+}
+
+model UserDevice {
+  id         String    @id @default(dbgenerated("(gen_random_uuid())::text"))
+  userId     String    @map("user_id")
+  deviceName String?   @map("device_name")
+  userAgent  String?   @map("user_agent")
+  ipAddress  String?   @map("ip_address")
+  location   String?
+  status     String    @default("active") // active | revoked
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastUsedAt DateTime? @map("last_used_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "idx_user_devices_user")
+  @@map("user_devices")
+}
+
+model Otp {
+  id        String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  userId    String?  @map("user_id")
+  kind      String
+  address   String?
+  otpHash   String   @map("otp_hash")
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  attempts  Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([kind, address])
+  @@index([userId], map: "idx_otps_user")
+  @@index([expiresAt], map: "idx_otps_expires")
+  @@map("otps")
+}
+
+// ═══ user.status ═══════════════════════════════════════════════════
+
+model UserStatusEvent {
+  id         String          @id @default(dbgenerated("(gen_random_uuid())::text"))
+  userId     String          @map("user_id")
+  fromStatus UserStatusKind? @map("from_status")
+  toStatus   UserStatusKind  @map("to_status")
+  reason     String?
+  actor      String          @default("user") // user | admin | system
+  metadata   Json            @default("{}")
+  createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)], map: "idx_user_status_events_user")
+  @@map("user_status_events")
+}
+
+model UserDeletionRequest {
+  id          String    @id @default(dbgenerated("(gen_random_uuid())::text"))
+  userId      String    @unique @map("user_id")
+  reason      String?
+  requestedAt DateTime  @default(now()) @map("requested_at") @db.Timestamptz(6)
+  finalAt     DateTime  @map("final_at") @db.Timestamptz(6)
+  cancelledAt DateTime? @map("cancelled_at") @db.Timestamptz(6)
+  executedAt  DateTime? @map("executed_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([finalAt], map: "idx_user_deletion_pending")
+  @@map("user_deletion_requests")
+}
+
+model UserDeactivation {
+  userId    String    @id @map("user_id")
+  reason    String?
+  pausedAt  DateTime  @default(now()) @map("paused_at") @db.Timestamptz(6)
+  resumedAt DateTime? @map("resumed_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_deactivations")
+}
+
+model UserRestriction {
+  id        String    @id @default(dbgenerated("(gen_random_uuid())::text"))
+  userId    String    @map("user_id")
+  guideline String
+  title     String
+  detail    String?
+  severity  String    @default("warning") // notice | warning | strike
+  startedAt DateTime  @default(now()) @map("started_at") @db.Timestamptz(6)
+  endsAt    DateTime? @map("ends_at") @db.Timestamptz(6)
+  readAt    DateTime? @map("read_at") @db.Timestamptz(6)
+
+  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  appeals UserAppeal[]
+
+  @@index([userId], map: "idx_user_restrictions_user")
+  @@map("user_restrictions")
+}
+
+model UserAppeal {
+  id            String    @id @default(dbgenerated("(gen_random_uuid())::text"))
+  restrictionId String    @map("restriction_id")
+  userId        String    @map("user_id")
+  note          String
+  decision      String? // upheld | overturned | pending
+  decidedAt     DateTime? @map("decided_at") @db.Timestamptz(6)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  restriction UserRestriction @relation(fields: [restrictionId], references: [id], onDelete: Cascade)
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([restrictionId], map: "idx_user_appeals_restriction")
+  @@map("user_appeals")
+}
+
+// ═══ activity ══════════════════════════════════════════════════════
+
+enum Severity {
+  info
+  warning
+  error
+  critical
+
+  @@map("severity")
+}
+
+// Anonymous (pre-account) auth/security events are first-class rows here:
+// user_id is nullable so a signup OTP, a magic-link request or a client
+// telemetry ping lands in the log even when no account exists yet. This is a
+// db-push workflow (no prisma/migrations folder); the matching DB change is
+// kept at prisma/manual/activity_events_nullable_user.sql and must be applied
+// with `psql <DATABASE_URL> -f prisma/manual/activity_events_nullable_user.sql`
+// (or prisma db push) wherever the schema is rebuilt.
+model ActivityEvent {
+  id        String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  userId    String?  @map("user_id")
+  kind      String
+  title     String
+  detail    String?
+  severity  Severity @default(info)
+  ipAddress String?  @map("ip_address")
+  userAgent String?  @map("user_agent")
+  metadata  Json     @default("{}")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)], map: "idx_activity_user")
+  @@index([kind], map: "idx_activity_kind")
+  @@index([createdAt(sort: Desc)], map: "idx_activity_created")
+  @@map("activity_events")
+}
+
+/**
+ * One line per "download my data" request.
+ * The archive itself is never stored — it is written at the moment it is asked
+ * for and handed straight to the browser — so what this table keeps is the
+ * *request*: which format the person chose, whether the file was actually
+ * produced, and what it was made of at the time. The format lives in a column
+ * rather than only in metadata because the download and the history list both
+ * have to honour it, and a row whose format is unknown is a JSON download
+ * (that is what every request was before the choice existed).
+ */
+model DataExportRequest {
+  id          String    @id @default(dbgenerated("(gen_random_uuid())::text"))
+  userId      String    @map("user_id")
+  /**
+   * 'json' | 'html'. Anything unrecognised reads as 'json'.
+   */
+  format      String    @default("json")
+  /**
+   * 'pending' while the file has not been produced, then 'ready' or 'failed'.
+   */
+  status      String    @default("pending")
+  fileName    String    @map("file_name")
+  bytes       Int?
+  counts      Json?     @default("{}")
+  missing     Json?
+  truncated   Json?
+  error       String?
+  requestedAt DateTime  @default(now()) @map("requested_at") @db.Timestamptz(6)
+  builtAt     DateTime? @map("built_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, requestedAt(sort: Desc)], map: "idx_data_export_requests_user")
+  @@index([status], map: "idx_data_export_requests_status")
+  @@map("data_export_requests")
+}
+
+model Notification {
+  id        String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  userId    String   @map("user_id")
+  type      String
+  title     String
+  body      String?
+  icon      String?
+  link      String?
+  isRead    Boolean? @default(false) @map("is_read")
+  metadata  Json?    @default("{}")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([createdAt(sort: Desc)], map: "idx_notifications_created")
+  @@index([isRead], map: "idx_notifications_read")
+  @@index([userId], map: "idx_notifications_user")
+  @@index([userId, isRead], map: "idx_notifications_user_read")
+  @@index([userId, createdAt(sort: Desc)], map: "idx_notifications_user_created")
+  @@map("notifications")
+}
+
+model UserLogin {
+  id        String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  userId    String   @map("user_id")
+  method    String // password | google | github | magic | passkey
+  success   Boolean  @default(true)
+  ipAddress String?  @map("ip_address")
+  userAgent String?  @map("user_agent")
+  location  String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)], map: "idx_user_logins_user")
+  @@map("user_logins")
+}
+
+// ═══ email ═════════════════════════════════════════════════════════
+
+enum EmailJobKind {
+  otp
+  verify
+  reset
+  digest
+  notice
+  test
+
+  @@map("email_job_kind")
+}
+
+model EmailTemplate {
+  id        String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  slug      String   @unique
+  label     String?
+  subject   String
+  html      String
+  variables Json     @default("[]")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("email_templates")
+}
+
+model email_jobs {
+  id           String       @id @default(dbgenerated("(gen_random_uuid())::text"))
+  userId       String?      @map("user_id")
+  dedupeKey    String?      @map("dedupe_key")
+  eventKey     String       @default("") @map("event_key")
+  toEmail      String       @default("") @map("to_email")
+  toAddress    String       @default("") @map("to_address")
+  category     String       @default("other")
+  priority     String       @default("normal")
+  kind         EmailJobKind @default(notice)
+  templateSlug String?      @map("template_slug")
+  subject      String?
+  payload      Json         @default("{}")
+  status       String       @default("queued")
+  attempts     Int          @default(0)
+  maxAttempts  Int          @default(3) @map("max_attempts")
+  lastError    String?      @map("last_error")
+  availableAt  DateTime     @default(now()) @map("available_at") @db.Timestamptz(6)
+  processedAt  DateTime?    @map("processed_at") @db.Timestamptz(6)
+  sentAt       DateTime?    @map("sent_at") @db.Timestamptz(6)
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([dedupeKey], map: "idx_email_jobs_dedupe")
+  @@index([status, availableAt], map: "idx_email_jobs_poll")
+  @@index([eventKey, createdAt], map: "idx_email_jobs_event_time")
+  @@index([toEmail, createdAt], map: "idx_email_jobs_recipient_time")
+  @@index([status, createdAt], map: "idx_email_jobs_status")
+  @@index([userId], map: "idx_email_jobs_user")
+  @@map("email_jobs")
+}
+
+model email_deliveries {
+  id         String    @id @default(dbgenerated("(gen_random_uuid())::text"))
+  jobId      String?   @map("job_id")
+  userId     String?   @map("user_id")
+  toEmail    String    @default("") @map("to_email")
+  eventKey   String    @default("") @map("event_key")
+  event      String    @default("")
+  category   String    @default("other")
+  subject    String    @default("")
+  status     String    @default("sent")
+  provider   String?
+  providerId String?   @map("provider_id")
+  messageId  String?   @map("message_id")
+  openedAt   DateTime? @map("opened_at") @db.Timestamptz(6)
+  clickedAt  DateTime? @map("clicked_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([jobId], map: "idx_email_deliveries_job")
+  @@index([eventKey, createdAt], map: "idx_email_deliveries_event_time")
+  @@index([userId, createdAt], map: "idx_email_deliveries_user_time")
+  @@index([messageId], map: "idx_email_deliveries_message")
+  @@index([status, createdAt], map: "idx_email_deliveries_status")
+  @@map("email_deliveries")
+}
+
+// ═══ app_config ════════════════════════════════════════════════════
+
+model AppConfig {
+  key         String   @id
+  value       Json
+  description String?
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("app_config")
+}
+
+// ═══ Restored feature models (from previous schema) ═════════════════
+
+model Blocklist {
+  id         String    @id @default(dbgenerated("(gen_random_uuid())::text"))
+  targetType String    @map("target_type")
+  targetId   String    @map("target_id")
+  reason     String?
+  blockedBy  String?   @map("blocked_by")
+  isActive   Boolean?  @default(true) @map("is_active")
+  expiresAt  DateTime? @map("expires_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  users      User?     @relation(fields: [blockedBy], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([targetType, targetId])
+  @@index([isActive], map: "idx_blocklist_active")
+  @@index([targetType], map: "idx_blocklist_type")
+  @@map("blocklist")
+}
+
+model VerificationLimit {
+  id        String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  method    String   @unique
+  max       Int
+  windowMs  Int      @map("window_ms")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("verification_limits")
+}
+
+// Fixed-window rate-limit counters, the Postgres fallback for the Redis
+// `ratelimit:*` keys. `bucket` is floor(epochMs / windowMs) so every instance
+// agrees on window boundaries without coordination; a single upsert with an
+// increment is the atomic counter. Guarded reads treat a missing table as
+// "no Postgres" and drop to the in-memory Map.
+model RateLimitWindow {
+  id      String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  key     String
+  bucket  BigInt
+  count   Int      @default(0)
+  resetAt DateTime @map("reset_at") @db.Timestamptz(6)
+
+  @@unique([key, bucket], map: "uq_rate_limit_windows_key_bucket")
+  @@index([resetAt], map: "idx_rate_limit_windows_reset")
+  @@map("rate_limit_windows")
+}
+
+// Spent refresh tokens — the Postgres fallback for the Redis
+// `auth:refresh_spent:*` keys when Redis is not configured. The unique
+// `token_hash` IS the reuse detector: a second spend of the same rotated token
+// violates it. `session_id` is the family to kill when reuse is caught.
+model RefreshTokenSpent {
+  id        String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  tokenHash String   @unique @map("token_hash")
+  sessionId String   @map("session_id")
+  spentAt   DateTime @default(now()) @map("spent_at") @db.Timestamptz(6)
+
+  @@index([spentAt], map: "idx_refresh_token_spent_at")
+  @@map("refresh_token_spent")
+}
+
+enum session_status {
+  active
+  expired
+  revoked
+}
+
+model SecurityEvent {
+  id        String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  userId    String?  @map("user_id")
+  eventType String   @map("event_type")
+  severity  Severity @default(info)
+  ipAddress String?  @map("ip_address")
+  userAgent String?  @map("user_agent")
+  metadata  Json?    @default("{}")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  user      User?    @relation(fields: [userId], references: [id], onUpdate: NoAction)
+
+  @@index([createdAt], map: "idx_security_events_created")
+  @@index([eventType], map: "idx_security_events_type")
+  @@index([userId], map: "idx_security_events_user")
+  @@index([userId, createdAt(sort: Desc)], map: "idx_security_events_user_created")
+  @@index([severity, createdAt(sort: Desc)], map: "idx_security_events_severity_created")
+  @@map("security_events")
+}
+
+model UserTipLog {
+  id     String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  userId String   @map("user_id")
+  tipId  String   @map("tip_id")
+  sentAt DateTime @default(now()) @map("sent_at") @db.Timestamptz(6)
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([userId, tipId])
+  @@index([userId], map: "idx_tip_logs_user")
+  @@map("user_tip_logs")
+}
+
+model PushSubscription {
+  id         String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  userId     String   @map("user_id")
+  endpoint   String   @unique
+  p256dh     String   @map("p256dh")
+  auth       String   @map("auth")
+  userAgent  String?  @map("user_agent")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastUsedAt DateTime @default(now()) @map("last_used_at") @db.Timestamptz(6)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([userId], map: "idx_push_subscriptions_user")
+  @@index([endpoint], map: "idx_push_subscriptions_endpoint")
+  @@map("push_subscriptions")
+}
+
+model TirbeoIdentity {
+  id             String    @id @default(dbgenerated("(gen_random_uuid())::text"))
+  userId         String?   @map("user_id")
+  username       String    @unique
+  email          String?
+  verifiedSource String?   @map("verified_source")
+  verifiedAt     DateTime? @map("verified_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user           User?     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([userId], map: "idx_tirbeo_identities_user")
+  @@map("identities")
+}
+
+model emailConfig {
+  id               String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  provider         String   @default("resend")
+  resendApiKey     String?
+  resendDomain     String?  @default("send.tirbeo.com")
+  smtpHost         String?
+  smtpPort         Int?     @default(587)
+  smtpUser         String?
+  smtpPass         String?
+  defaultFromEmail String   @default("noreply@send.tirbeo.com")
+  defaultFromName  String   @default("Tirbeo")
+  welcomeFromEmail String?
+  welcomeFromName  String?
+  otpFromEmail     String?
+  otpFromName      String?
+  resetFromEmail   String?
+  resetFromName    String?
+  notifyFromEmail  String?
+  notifyFromName   String?
+  alertFromEmail   String?
+  alertFromName    String?
+  formsFromEmail   String?  @default("forms@send.tirbeo.com")
+  formsFromName    String?  @default("Tirbeo Forms")
+  customDomain     String?
+  dkimEnabled      Boolean  @default(false)
+  enabled          Boolean  @default(true)
+  createdAt        DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime @updatedAt @db.Timestamptz(6)
+
+  @@map("email_configs")
+}

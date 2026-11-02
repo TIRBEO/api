@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
 import { prisma } from '@/infrastructure/db/prisma';
 import { getSession } from '@/features/auth/http-guards';
 import { jsonUnauthorized } from '@/shared/response';
@@ -22,13 +22,16 @@ import { THREAD_KINDS, messageSafe, textOf, threadStatusOf, type ThreadRow } fro
    can still file: being shut out of the product is exactly when the message is
    needed, so this door stays open on the gate (see features/auth/blockFacts).
 
-   One thread is open per account at a time. A second filing while one is
-   waiting is the same person still waiting, so it becomes the next message on
-   the thread that exists rather than a second ticket with a second subject line
-   and a second mail to the same reader — which is what made an unanswered
-   question possible to send, and mail, an unlimited number of times. Reclosing
-   it is the account's own doing: the thread page has a Close, and closing is
-   what makes the next message a new request again.
+   One thread is open per account *per subject*. A second filing with the same
+   subject while the team has not answered is the same person still waiting, so
+   it becomes the next message on that thread rather than a second ticket with
+   a second mail to the same reader. A filing about something else opens its own
+   thread, even if another thread is open: two unrelated problems sharing one
+   reference is how an answer to the first looks like an answer to both. The
+   subject is normalized only enough to survive case and spacing, because the
+   person typed it and means it to name the issue. Reclosing a thread is the
+   account's own doing: the thread page has a Close, and closing is what makes
+   the next message with that subject a new request again.
 
    This door does not ask for the identity proof the thread page asks for after
    an hour idle, and that is deliberate rather than a gap: the proof guards
@@ -56,6 +59,17 @@ function headerSafe(value: string): string {
 function sameWords(a: string, b: string): boolean {
   const flat = (value: string) => value.toLowerCase().replace(/\s+/g, ' ').trim();
   return flat(a) === flat(b);
+}
+
+/** A subject names the issue, so it groups threads. Case, spacing and a reply
+    prefix are typing, not a different problem; everything else is the person's
+    own words and must keep two different issues apart. */
+function subjectKey(value: string): string {
+  return value
+    .replace(/^\s*re:\s*/i, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 export async function supportRequestHandler(request: NextRequest) {
@@ -86,8 +100,10 @@ export async function supportRequestHandler(request: NextRequest) {
 
     /* Before the counters: an unchanged note is neither a new request nor an
        attempt, and charging either budget for it would turn "did that send?"
-       into "wait fifteen minutes to find out". */
-    const open = await openThreadFor(session.userId);
+       into "wait fifteen minutes to find out". Only a thread about this same
+       subject can answer "already on record" — the words are compared inside
+       one conversation, not across the account's unrelated ones. */
+    const open = await openThreadFor(session.userId, subject);
     if (open && sameWords(open.lastText, message)) {
       return NextResponse.json({
         ok: true,
@@ -146,9 +162,12 @@ export async function supportRequestHandler(request: NextRequest) {
     /* The answer the person is waiting for is the code, and the code exists the
        moment the row does. Everything below — the inbox row, the confirmation
        mail, the staff copy — answers to the record, not to the request, so it
-       runs after the reply is on its way. The provider is free to take a second
-       over a mail; the Send button is not free to wait for it. */
-    void deliverSupportRequest({
+       is scheduled after the reply is on its way. `after` is the platform's
+       guarantee that the work survives the response being sent; a bare promise
+       here is free to be cut off when the function freezes, which is how a
+       confirmation mail silently never happened. Outside a request (tests, a
+       standalone worker) `after` throws and the same work runs inline. */
+    const deliver = () => deliverSupportRequest({
       userId: session.userId,
       ref,
       subject,
@@ -158,6 +177,11 @@ export async function supportRequestHandler(request: NextRequest) {
       device,
       place,
     }).catch((err: any) => console.error('[SUPPORT/DELIVER]', err?.message || err));
+    try {
+      after(deliver);
+    } catch {
+      void deliver();
+    }
 
     return NextResponse.json({
       ok: true,
@@ -183,7 +207,7 @@ type OpenThread = {
   at: Date;
 };
 
-/** The newest thread this account has that is not closed, or none.
+/** The newest open thread this account has **about this subject**, or none.
 
     Threads are grouped from the ledger rows rather than from a ticket table,
     because there is no ticket table — and the grouping is done here in memory
@@ -193,11 +217,16 @@ type OpenThread = {
     the thread page and this decision all read "closed" off the last word, and
     a fourth opinion on it is a bug report waiting to be filed.
 
+    Matching on the subject is what keeps two unrelated problems from travelling
+    under one reference. A different subject opens its own thread even while
+    another is open; the same subject — the same issue still waiting — joins the
+    conversation that already has the context and the staff reader.
+
     A lookup that cannot be answered returns null and the message files as a
     fresh request. That is the deliberate direction to fail: this is the door a
     locked-out account knocks on, and a read error on our side is not a reason
     to refuse someone their message. The window limiter still backstops a flood. */
-async function openThreadFor(userId: string): Promise<OpenThread | null> {
+async function openThreadFor(userId: string, subject: string): Promise<OpenThread | null> {
   try {
     const rows = await prisma.activityEvent.findMany({
       where: { userId, kind: { in: THREAD_KINDS } },
@@ -207,6 +236,7 @@ async function openThreadFor(userId: string): Promise<OpenThread | null> {
     }) as ThreadRow[];
     if (!rows.length) return null;
 
+    const want = subjectKey(subject);
     const { eventRowRef } = await import('@/features/users/refcode');
     const threads = new Map<string, ThreadRow[]>();
     for (const row of rows) {
@@ -219,6 +249,8 @@ async function openThreadFor(userId: string): Promise<OpenThread | null> {
     let open: ThreadRow[] | null = null;
     for (const group of threads.values()) {
       if (threadStatusOf(group).status === 'closed') continue;
+      const asked = group.find((r) => r.kind === 'support.request') ?? group[0];
+      if (subjectKey(asked?.title || '') !== want) continue;
       const last = group[group.length - 1];
       if (!open || last.createdAt >= open[open.length - 1].createdAt) open = group;
     }
@@ -319,12 +351,12 @@ async function deliverSupportRequest(filing: {
 
   // The account's copy: an in-app row, and the mail that carries the code.
   const { createNotification, primaryEmailForUser } = await import('@/features/notifications/notifications');
-  createNotification({
+  await createNotification({
     userId,
     type: 'support',
     title: subject,
     body: message.slice(0, 180),
-    link: '/support',
+    link: `/support/thread/${encodeURIComponent(ref)}`,
     skipEmail: true,
     metadata: { ref, subject, channel: 'in-app' },
   }).catch(() => {});
@@ -334,8 +366,12 @@ async function deliverSupportRequest(filing: {
     import('@/features/identity/tirbeo').then((m) => m.fetchLoginUserById(userId).catch(() => null)),
   ]);
   if (email) {
-    const { sendTemplateEmailAfter } = await import('@/features/email/email');
-    sendTemplateEmailAfter(email, 'support_request_received', {
+    /* Awaited, because this runs inside the `after` callback: the scheduled
+       work has to finish here. The template is essential (a conversation the
+       reader started), so the preference gate lets it through; a provider
+       failure is logged rather than lost. */
+    const { sendTemplateEmail } = await import('@/features/email/email');
+    const result = await sendTemplateEmail(email, 'support_request_received', {
       primaryEmail: email,
       refCode: ref,
       // The thread, not the mailbox: this link is what lets the person answer
@@ -344,7 +380,8 @@ async function deliverSupportRequest(filing: {
       message,
       ticketSubject: subject,
       receivedAt: receivedLabel,
-    });
+    }, { userId, threadId: ref }).catch((err: any) => ({ success: false, error: err?.message || String(err) }));
+    if (!result.success) console.error(`[SUPPORT/MAIL] support_request_received to ${email} failed: ${result.error}`);
   }
 
   /* And the people on the other end of it — the same code the account was

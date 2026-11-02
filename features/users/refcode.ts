@@ -121,13 +121,19 @@ function faultSignature(raw: string): string {
  * can tell "same ongoing failure" from "it came back". The code is always
  * findable in admin — search by event id resolves metadata.refCode.
  *
+ * The 24h dedupe is scoped PER ACCOUNT: a signed-in user passes userId and
+ * the lookup narrows to `metadata.userId = <that user>`, so two accounts hit
+ * by the same fault get two references (and two threads), while one account
+ * repeatedly hitting one fault still gets one stable code to quote. The
+ * code group hash folds the user in, so the shapes stay indistinguishable.
+ *
  * If the DB is unreachable the fault can't be recorded; we still return a
  * stable shape (deterministic group + random tail) rather than nothing.
  */
-export async function systemFaultRef(rawSignature: string): Promise<string> {
+export async function systemFaultRef(rawSignature: string, userId?: string): Promise<string> {
   const sig = faultSignature(rawSignature);
-  const g1 = (fnv1a(`fault:${sig}`) & 0xffff).toString(16).padStart(4, '0');
-  const g2 = (fnv1a(`fault:${sig}`, 0x9e3779b9) & 0xffff).toString(16).padStart(4, '0');
+  const g1 = (fnv1a(`fault:${sig}:${userId || ''}`) & 0xffff).toString(16).padStart(4, '0');
+  const g2 = (fnv1a(`fault:${sig}:${userId || ''}`, 0x9e3779b9) & 0xffff).toString(16).padStart(4, '0');
   const group = `${g1}-${g2}`;
   try {
     const { prisma } = await import('@/infrastructure/db/prisma');
@@ -136,7 +142,13 @@ export async function systemFaultRef(rawSignature: string): Promise<string> {
       where: {
         kind: 'system.error',
         createdAt: { gte: since },
-        metadata: { path: ['signature'], equals: sig } },
+        metadata: { path: ['signature'], equals: sig },
+        // Anonymous faults (no session) dedupe among themselves; a signed-in
+        // fault only matches rows stamped with the same account. JSON path
+        // starts inside the metadata column — 'userId' is the key, not
+        // 'metadata.userId'.
+        AND: userId ? [{ metadata: { path: ['userId'], equals: userId } }] : [],
+      },
       orderBy: { createdAt: 'desc' },
       select: { metadata: true } });
     const stored = (recent?.metadata as Record<string, unknown> | null)?.refCode;
@@ -147,11 +159,12 @@ export async function systemFaultRef(rawSignature: string): Promise<string> {
     const code = group16(`${group.replace(/-/g, '')}${randomHex(8)}`);
     await prisma.activityEvent.create({
       data: {
+        userId: userId ?? null,   // the account the fault happened TO, so the ledger shows it on their side
         kind: 'system.error',
         title: `System fault ${code}`,
         detail: rawSignature.slice(0, 500),
         severity: 'error',
-        metadata: { refCode: code, signature: sig, group } as never } });
+        metadata: { refCode: code, signature: sig, group, ...(userId ? { userId } : {}) } as never } });
     return code;
   } catch {
     return group16(`${group.replace(/-/g, '')}${randomHex(8)}`);

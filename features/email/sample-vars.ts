@@ -126,7 +126,7 @@ const PLAIN_VALUES: Record<string, string> = {
   contact: 'john@example.com',
   account: 'johndoe@tirbeo.com',
   origin: '203.0.113.9 · Berlin, Germany',
-  replyHref: 'https://admin.tirbeo.com/admin/overview/support/a1b2-c3d4-e5f6-7a8b',
+  replyHref: 'https://admin.tirbeo.com/admin/helpdesk/support/a1b2-c3d4-e5f6-7a8b',
   // The account's own side of the same thread — the button in the answer mail.
   threadUrl: 'https://myprofile.tirbeo.com/support/thread/a1b2-c3d4-e5f6-7a8b',
   replyLabel: 'Answer in the admin panel',

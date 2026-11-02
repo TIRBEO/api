@@ -380,16 +380,24 @@ export async function markAsRead(userId: string, notifId?: string) {
 // Security is compulsory (no toggle). Only forms/product/support/tips have toggles.
 // Single source of truth — app/api/notifications/prefs/route.ts and the
 // per-section handlers in userHandlers.ts must stay in sync with this.
+//
+// A new account is opted in to the mail its category switches describe. The old
+// "email is opt-in, so every channel defaults off" answer made the settings
+// screen show a master Email switch that was on while every category beneath it
+// was silently off — and a support reply the person asked for never left the
+// building. An explicit false is still honoured; this is only the starting point.
+export const NOTIF_PREFS_VERSION = 2;
+
 export const DEFAULT_PREFS: Record<string, unknown> = {
   email: true, push: true,
   // Category toggles — security is compulsory (always true, not configurable)
-  forms: true, product: false, support: true, tips: true,
-  // Per-category channel toggles — EMAIL IS OPT-IN (push stays on)
-  formsEmail: false, formsPush: true,
-  productEmail: false, productPush: true,
-  supportEmail: false, supportPush: true,
-  offers: true, offersEmail: false, offersPush: true,
-  tipsEmail: false, tipsPush: false,
+  forms: true, product: true, support: true, tips: true,
+  // Per-category channel toggles
+  formsEmail: true, formsPush: true,
+  productEmail: true, productPush: true,
+  supportEmail: true, supportPush: true,
+  offers: true, offersEmail: true, offersPush: true,
+  tipsEmail: true, tipsPush: false,
   // Pause everything: only codes and security alerts get through while set.
   // `emailPausedUntil` is the epoch ms it lapses at, or null for "until I say
   // so" — an expired date reads as unpaused without anyone having to run a job.
@@ -400,22 +408,23 @@ export const DEFAULT_PREFS: Record<string, unknown> = {
   quietHoursEnabled: false, quietHoursStart: '22:00', quietHoursEnd: '08:00',
   // Periodic account recap — the only recurring mail. Its cadence is the
   // person's choice; the send clock is written by jobs/jobs.ts alone.
-  summaryEnabled: false, summaryFrequency: 'weekly',
-  // The legacy digest flag — stored on every account (it is the column
-  // default's), read by the mail gate (emailPrefs.shouldSuppressEmail: a
-  // digest-family send needs an explicit true). Off here means no digest mail
-  // for anyone who never opted in, which is exactly what a default should say.
-  digestEnabled: false, digestFrequency: 'daily',
+  summaryEnabled: true, summaryFrequency: 'weekly',
+  // The digest family (daily/weekly updates) asks the same question: a digest
+  // is mail the person asked for by leaving the recap on.
+  digestEnabled: true, digestFrequency: 'daily',
+  // Which default set the stored answer was written against. Accounts from
+  // before the email default flip are migrated on read (see normalizeNotificationPrefs).
+  prefsVersion: NOTIF_PREFS_VERSION,
 };
 
 /**
  * What a brand-new account is set to, written to `user_preferences.notif` at
  * signup.
  *
- * Left unsaid, the column's shipped JSON default would answer instead — a
- * literal that predates this file and turned category mail on. Neither the
- * person nor anyone else chose that; a default that reads as consent is how
- * somebody ends up mailed something they never asked for.
+ * Written explicitly rather than leaving the column's shipped JSON default to
+ * answer. The interface exposes every category, so the starting point should be
+ * the catalogue the product actually sends, not a literal that can drift out of
+ * sync with this file.
  */
 export const NEW_ACCOUNT_PREFS: Record<string, any> = { ...DEFAULT_PREFS, security: true };
 
@@ -435,6 +444,41 @@ export const NEW_ACCOUNT_PREFS: Record<string, any> = { ...DEFAULT_PREFS, securi
 const asObj = (raw: unknown): Record<string, any> =>
   raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, any>) : {};
 
+/** The email channels whose old shipped default was `false`. */
+const LEGACY_EMAIL_CHANNELS = ['formsEmail', 'productEmail', 'supportEmail', 'offersEmail', 'tipsEmail'] as const;
+
+/**
+ * Bring a stored answer written against the old opt-in defaults up to date.
+ *
+ * The old default wrote `false` into every category email toggle, so an account
+ * that never touched the matrix looked like it had explicitly declined all of
+ * them. There is no audit trail that can tell that `false` apart from a
+ * deliberate one; the version marker is what makes the migration safe from this
+ * point on. A global opt-out or a category unsubscribe is still honoured — the
+ * migration only re-enables the channels nobody explicitly unsubscribed from.
+ */
+export function normalizeNotificationPrefs(notif: Record<string, any>): Record<string, any> {
+  const version = typeof notif.prefsVersion === 'number' ? notif.prefsVersion : 0;
+  if (version >= NOTIF_PREFS_VERSION) return notif;
+
+  const unsub = asObj(notif.unsubscribed);
+  const next: Record<string, any> = { ...notif };
+  const globallyOff = notif.email === false || unsub.all === true;
+
+  if (!globallyOff) {
+    for (const key of LEGACY_EMAIL_CHANNELS) {
+      const category = key.slice(0, -'Email'.length);
+      if (unsub[category] !== true) next[key] = true;
+    }
+    if (unsub.digest !== true) {
+      next.digestEnabled = true;
+      next.summaryEnabled = true;
+    }
+  }
+  next.prefsVersion = NOTIF_PREFS_VERSION;
+  return next;
+}
+
 /**
  * Fields the server owns. Nobody edits them in the interface, and a settings
  * write must never carry a stale copy of one back over the live value: that
@@ -449,7 +493,7 @@ export async function loadNotificationPrefs(userId: string): Promise<Record<stri
     where: { userId },
     select: { notif: true, appearance: true },
   });
-  const notif = asObj(prefs?.notif);
+  const notif = normalizeNotificationPrefs(asObj(prefs?.notif));
   const appearance = asObj(prefs?.appearance);
   // The profile's timezone joins the view: quiet hours are the person's
   // clock, not the server's. View-only — no writer puts it back in notif.
@@ -468,7 +512,7 @@ export async function saveNotificationPrefs(userId: string, patch: Record<string
   // rerun instead.
   return serializedPrefsWrite(async (tx) => {
     const row = await tx.userPreferences.findUnique({ where: { userId }, select: { notif: true } });
-    const current = asObj(row?.notif);
+    const current = normalizeNotificationPrefs(asObj(row?.notif));
     const merged = { ...DEFAULT_PREFS, ...current, ...patch };
     const chosen: Record<string, unknown> = { ...merged };
     for (const key of SERVER_OWNED_KEYS) delete chosen[key];

@@ -17,12 +17,33 @@ export type GlobalEmailSwitches = {
   tips: boolean;
 };
 
-// Mail nobody can switch off is mail we should not be sending until the switch exists.
+// The catalogue is on unless ops turns it off. A platform default of "off" made
+// every product update and every offer disappear from every inbox, and there was
+// no screen anywhere that told a reader why.
+// Defaults are set to true so that product updates, offers, and tips are sent by
+// default. Ops can turn them off via the admin panel.
 const DEFAULTS: GlobalEmailSwitches = {
-  productUpdates: false,
-  offersPromos: false,
+  productUpdates: true,
+  offersPromos: true,
   tips: true,
 };
+
+// Ensure the platform switches are initialized in the database.
+// This runs once on startup to guarantee the AppConfig row exists.
+export async function ensureEmailSwitchesInitialized(): Promise<void> {
+  // Force initialization by creating/updating the row with DEFAULTS.
+  // This guarantees platform switches (productUpdates, offersPromos, tips)
+  // default to true in the database so emails can be sent.
+  await setGlobalEmailSwitches({});
+}
+
+// Initialize email switches on module load — this ensures the AppConfig row
+// with category switches exists before any email send can happen.
+// This guarantees platform switches (productUpdates, offersPromos, tips)
+// default to true in the database so emails can be sent.
+ensureEmailSwitchesInitialized().catch((e) => {
+  console.warn('[EMAIL] Failed to initialize email switches on startup:', e?.message || e);
+});
 
 // A suppression answer, so it is cached: `shouldSuppressEmail` reads it on every
 // non-essential send, and a broadcast asks it once per recipient otherwise.

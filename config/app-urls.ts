@@ -74,10 +74,12 @@ export function getMyprofileBaseUrl(): string {
   return getDashboardBaseUrl();
 }
 
-/** Admin app base URL (e.g. http://localhost:4000 in dev, https://admin.tirbeo.com in prod). */
+/** Operator console base URL. The old standalone admin retired into
+ *  apps/console; dev runs it on the forms port (3004) or wherever
+ *  CONSOLE_BASE_URL points, prod serves admin.<domain>. */
 export function getAdminBaseUrl(): string {
   const appDomain = getAppDomain();
-  if (isLocalEnv()) return 'http://localhost:4000';
+  if (isLocalEnv()) return (process.env.CONSOLE_BASE_URL || 'http://localhost:3004').replace(/\/+$/, '');
   return `https://admin.${appDomain}`;
 }
 

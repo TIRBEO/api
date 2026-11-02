@@ -1,7 +1,9 @@
 import type { NextRequest } from 'next/server';
 type Handler=(request:NextRequest,ctx?:any)=>Promise<Response>;
+import type { ParamKey } from './admin/route-registry';
+
 export type RouteModule=Partial<Record<'GET'|'POST'|'PUT'|'PATCH'|'DELETE',Handler>>;
-export interface ParamEntry{pattern:RegExp;keys:string[];module:RouteModule;}
+export interface ParamEntry{pattern:RegExp;keys:ParamKey[];module:RouteModule;}
 import * as M_account_export from '@/app/api/account/export/route';
 import * as M_auth_limits from '@/app/api/auth/limits/route';
 import * as M_auth_magic_link_verify from '@/app/api/auth/magic-link/verify/route';

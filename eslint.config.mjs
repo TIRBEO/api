@@ -134,7 +134,7 @@ const sharedRules = {
 const configRules = sharedRules; // config/ is also a bottom layer
 
 export default tseslint.config(
-  { ignores: ['node_modules/**', '.next/**', '.next.*/**', 'scripts/tmp-*', 'scripts/*.mjs', 'scripts/*.cjs'] },
+  { ignores: ['node_modules/**', '.next/**', '.next.*/**', '.next-scratch/**', 'dist/**', 'generated/**', 'server.js', 'scripts/tmp-*', 'scripts/*.mjs', 'scripts/*.cjs'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   // General rules first — area overrides below must come AFTER to win.
@@ -146,7 +146,8 @@ export default tseslint.config(
   // Overrides (must be after the general blocks above):
   { files: ['infrastructure/realtime/ws/server.ts'], rules: wsServerRules },
   { files: appJobEntryPoints, rules: { 'no-restricted-imports': 'off' } },
-  { files: ['next.config.js'], rules: { 'no-undef': 'off' } }, // CommonJS config file
+  { files: ['next.config.js', 'next.config.cjs'], rules: { 'no-undef': 'off' } }, // CommonJS config files
+  { files: ['next.config.*'], languageOptions: { globals: { process: 'readonly', __dirname: 'readonly', module: 'writable', require: 'readonly' } } },
   {
     rules: {
       '@typescript-eslint/no-explicit-any': 'off', // pre-existing style; not the purpose of this config

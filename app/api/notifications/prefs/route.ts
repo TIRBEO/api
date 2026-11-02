@@ -98,6 +98,8 @@ export async function PUT(request: NextRequest) {
       if (data.formsEmail === undefined) data.formsEmail = true;
       if (data.productEmail === undefined) data.productEmail = true;
       if (data.supportEmail === undefined) data.supportEmail = true;
+      if (data.offersEmail === undefined) data.offersEmail = true;
+      if (data.tipsEmail === undefined) data.tipsEmail = true;
     }
 
     let clearUnsub: Record<string, any> | null = null;

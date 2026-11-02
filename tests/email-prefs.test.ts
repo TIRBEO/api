@@ -164,7 +164,7 @@ describe('shouldSuppressEmail', () => {
   it('never suppresses essential templates (OTP, security, account)', async () => {
     mockFindUnique.mockResolvedValue({
       id: 'u1',
-      notificationPreferences: { email: false },
+      notificationPreferences: { prefsVersion: 2, email: false },
       emailUnsubscribed: { all: true },
     });
     for (const template of ['signup_otp', 'login_otp', 'password_reset_link', 'suspicious_login']) {
@@ -176,7 +176,7 @@ describe('shouldSuppressEmail', () => {
   it('suppresses everything non-essential when global email toggle is off', async () => {
     mockFindUnique.mockResolvedValue({
       id: 'u1',
-      notificationPreferences: { email: false, forms: true, formsEmail: true },
+      notificationPreferences: { prefsVersion: 2, email: false, forms: true, formsEmail: true },
       emailUnsubscribed: null,
     });
     expect(await shouldSuppressEmail('user@test.dev', 'security_tip')).toBe(true);
@@ -186,7 +186,7 @@ describe('shouldSuppressEmail', () => {
   it('suppresses when category email toggle is off', async () => {
     mockFindUnique.mockResolvedValue({
       id: 'u1',
-      notificationPreferences: { email: true, forms: true, formsEmail: false },
+      notificationPreferences: { prefsVersion: 2, email: true, tips: true, tipsEmail: false },
       emailUnsubscribed: null,
     });
     expect(await shouldSuppressEmail('user@test.dev', 'security_tip')).toBe(true);
@@ -200,7 +200,7 @@ describe('shouldSuppressEmail', () => {
     // which is what keeps the in-app sender and the mailer agreeing.
     mockFindUnique.mockResolvedValue({
       id: 'u1',
-      notificationPreferences: { email: true, product: false, productEmail: true },
+      notificationPreferences: { prefsVersion: 2, email: true, product: false, productEmail: true },
       emailUnsubscribed: null,
     });
     expect(await shouldSuppressEmail('user@test.dev', 'product_update')).toBe(false);
@@ -208,7 +208,7 @@ describe('shouldSuppressEmail', () => {
     // Switching it off is the whole opt-out.
     mockFindUnique.mockResolvedValue({
       id: 'u1',
-      notificationPreferences: { email: true, product: true, productEmail: false },
+      notificationPreferences: { prefsVersion: 2, email: true, product: true, productEmail: false },
       emailUnsubscribed: null,
     });
     expect(await shouldSuppressEmail('user@test.dev', 'product_update')).toBe(true);
@@ -221,7 +221,7 @@ describe('shouldSuppressEmail', () => {
     // moved decided nothing.
     mockFindUnique.mockResolvedValue({
       id: 'u1',
-      notificationPreferences: { email: true, product: true, productEmail: true, offers: true, offersEmail: false },
+      notificationPreferences: { prefsVersion: 2, email: true, product: true, productEmail: true, offers: true, offersEmail: false },
       emailUnsubscribed: null,
     });
     expect(await shouldSuppressEmail('user@test.dev', 'reactivation')).toBe(true);
@@ -230,7 +230,7 @@ describe('shouldSuppressEmail', () => {
     // off keeps the announcements out without touching the campaign mail.
     mockFindUnique.mockResolvedValue({
       id: 'u1',
-      notificationPreferences: { email: true, product: true, productEmail: false, offers: true, offersEmail: true },
+      notificationPreferences: { prefsVersion: 2, email: true, product: true, productEmail: false, offers: true, offersEmail: true },
       emailUnsubscribed: null,
     });
     expect(await shouldSuppressEmail('user@test.dev', 'reactivation')).toBe(false);
@@ -239,7 +239,7 @@ describe('shouldSuppressEmail', () => {
     // Pausing everything quietens the campaign too; a code still gets through.
     mockFindUnique.mockResolvedValue({
       id: 'u1',
-      notificationPreferences: { email: true, offersEmail: true, emailPaused: true, emailPausedUntil: null },
+      notificationPreferences: { prefsVersion: 2, email: true, offersEmail: true, emailPaused: true, emailPausedUntil: null },
       emailUnsubscribed: null,
     });
     expect(await shouldSuppressEmail('user@test.dev', 'reactivation')).toBe(true);
@@ -252,7 +252,7 @@ describe('shouldSuppressEmail', () => {
     // alternative is a default that reads as consent.
     mockFindUnique.mockResolvedValue({
       id: 'u1',
-      notificationPreferences: { email: true, forms: true, formsEmail: true, tips: true, tipsEmail: true },
+      notificationPreferences: { prefsVersion: 2, email: true, forms: true, formsEmail: true, tips: true, tipsEmail: true },
       emailUnsubscribed: null,
     });
     expect(await shouldSuppressEmail('user@test.dev', 'security_tip')).toBe(false);
@@ -261,7 +261,7 @@ describe('shouldSuppressEmail', () => {
   it('suppresses when globally unsubscribed', async () => {
     mockFindUnique.mockResolvedValue({
       id: 'u1',
-      notificationPreferences: { email: true },
+      notificationPreferences: { prefsVersion: 2, email: true },
       emailUnsubscribed: { all: true },
     });
     expect(await shouldSuppressEmail('user@test.dev', 'product_update')).toBe(true);
@@ -275,39 +275,40 @@ describe('shouldSuppressEmail', () => {
     // this path never calls, and the flag silently did nothing.
     mockFindUnique.mockResolvedValue({
       id: 'u1',
-      notificationPreferences: { email: true, productEmail: true, unsubscribed: { product: true } },
+      notificationPreferences: { prefsVersion: 2, email: true, productEmail: true, unsubscribed: { product: true } },
       emailUnsubscribed: { product: true },
     });
     expect(await shouldSuppressEmail('user@test.dev', 'product_update')).toBe(true);
   });
 
-  it('handles the tips category with legacy product fallback', async () => {
-    // Modern tips prefs off → suppressed
+  it('handles the tips category independently of the product switch', async () => {
+    // Tips off → suppressed
     mockFindUnique.mockResolvedValue({
       id: 'u1',
-      notificationPreferences: { email: true, tips: false, tipsEmail: true },
+      notificationPreferences: { prefsVersion: 2, email: true, tips: false, tipsEmail: true },
       emailUnsubscribed: null,
     });
     expect(await shouldSuppressEmail('user@test.dev', 'security_tip')).toBe(true);
 
-    // Legacy fallback: no tips prefs, productEmail off → suppressed
+    // Product mail off does not silence tips: they are separate categories,
+    // and the tips defaults ship on.
     mockFindUnique.mockResolvedValue({
       id: 'u1',
-      notificationPreferences: { email: true, productEmail: false },
+      notificationPreferences: { prefsVersion: 2, email: true, productEmail: false },
       emailUnsubscribed: null,
     });
-    expect(await shouldSuppressEmail('user@test.dev', 'security_tip')).toBe(true);
+    expect(await shouldSuppressEmail('user@test.dev', 'security_tip')).toBe(false);
 
     // tips on → sends
     mockFindUnique.mockResolvedValue({
       id: 'u1',
-      notificationPreferences: { email: true, tips: true, tipsEmail: true },
+      notificationPreferences: { prefsVersion: 2, email: true, tips: true, tipsEmail: true },
       emailUnsubscribed: null,
     });
     expect(await shouldSuppressEmail('user@test.dev', 'security_tip')).toBe(false);
   });
 
-  it('suppresses digest emails without their own explicit opt-in (gate lives here, not only in the sweep)', async () => {
+  it('suppresses digest emails when the digest switch is off (gate lives here, not only in the sweep)', async () => {
     // Digest-family mail (category 'digest': the account recap, notification
     // digests) is gated centrally, from the merged prefs, in ONE place. The
     // sweep's pre-check is only the first line — a caller that forgets it, or
@@ -315,26 +316,26 @@ describe('shouldSuppressEmail', () => {
     // digestEnabled:false ⇒ no digest email, whatever else is on.
     mockFindUnique.mockResolvedValue({
       id: 'u1',
-      notificationPreferences: { email: true, product: true, productEmail: true, digestEnabled: false },
+      notificationPreferences: { prefsVersion: 2, email: true, product: true, productEmail: true, digestEnabled: false },
       emailUnsubscribed: null,
     });
     expect(
       await shouldSuppressEmail('user@test.dev', 'notification_digest', 'digest')
     ).toBe(true);
-    // A missing digestEnabled is not consent either — the flag defaults off.
+    // A missing digestEnabled now means the default (on), not an opt-out.
     mockFindUnique.mockResolvedValue({
       id: 'u1',
-      notificationPreferences: { email: true, productEmail: true },
+      notificationPreferences: { prefsVersion: 2, email: true, productEmail: true },
       emailUnsubscribed: null,
     });
     expect(
       await shouldSuppressEmail('user@test.dev', 'notification_digest', 'digest')
-    ).toBe(true);
+    ).toBe(false);
     // notification_digest with NO override is a digest too — it no longer
     // answers to the product toggle alone.
     mockFindUnique.mockResolvedValue({
       id: 'u1',
-      notificationPreferences: { email: true, product: true, productEmail: true, digestEnabled: false },
+      notificationPreferences: { prefsVersion: 2, email: true, product: true, productEmail: true, digestEnabled: false },
       emailUnsubscribed: null,
     });
     expect(
@@ -343,7 +344,7 @@ describe('shouldSuppressEmail', () => {
     // An explicit yes gets it through…
     mockFindUnique.mockResolvedValue({
       id: 'u1',
-      notificationPreferences: { email: true, digestEnabled: true },
+      notificationPreferences: { prefsVersion: 2, email: true, digestEnabled: true },
       emailUnsubscribed: null,
     });
     expect(
@@ -352,7 +353,7 @@ describe('shouldSuppressEmail', () => {
     // …and pausing everything still overrides even that yes.
     mockFindUnique.mockResolvedValue({
       id: 'u1',
-      notificationPreferences: { email: true, digestEnabled: true, emailPaused: true, emailPausedUntil: null },
+      notificationPreferences: { prefsVersion: 2, email: true, digestEnabled: true, emailPaused: true, emailPausedUntil: null },
       emailUnsubscribed: null,
     });
     expect(
@@ -361,7 +362,7 @@ describe('shouldSuppressEmail', () => {
     // But global email off suppresses the digest as well
     mockFindUnique.mockResolvedValue({
       id: 'u1',
-      notificationPreferences: { email: false, digestEnabled: true },
+      notificationPreferences: { prefsVersion: 2, email: false, digestEnabled: true },
       emailUnsubscribed: null,
     });
     expect(
@@ -372,7 +373,7 @@ describe('shouldSuppressEmail', () => {
   it('honours categoryOverride over the template map (forms digest must respect formsEmail)', async () => {
     mockFindUnique.mockResolvedValue({
       id: 'u1',
-      notificationPreferences: { email: true, forms: true, formsEmail: false },
+      notificationPreferences: { prefsVersion: 2, email: true, forms: true, formsEmail: false },
       emailUnsubscribed: null,
     });
     // notification_digest maps to 'product' in TEMPLATE_CATEGORY, but the
@@ -385,18 +386,17 @@ describe('shouldSuppressEmail', () => {
   it('lets unknown users through (fail-open)', async () => {
     mockFindUnique.mockResolvedValue(null);
     expect(await shouldSuppressEmail('ghost@test.dev', 'product_update')).toBe(false);
-  });it('treats missing category prefs as opt-in (defaults), not as consent', async () => {
-    // An account that has never touched its preferences is NOT opted in to
-    // category mail. The global toggle defaults on, so only the categories
-    // that have to be asked for are held back — shipping them on would mean
-    // mailing somebody about a product update they never requested.
+  });  it('treats missing category prefs as the product default (on), not as a refusal', async () => {
+    // The shipped defaults now match the catalogue the product actually sends.
+    // An account that has never touched its preferences gets the category
+    // mail it can turn off, while every explicit `false` still wins.
     mockFindUnique.mockResolvedValue({
       id: 'u1',
       notificationPreferences: null,
       emailUnsubscribed: null,
     });
-    expect(await shouldSuppressEmail('user@test.dev', 'product_update')).toBe(true);
-    expect(await shouldSuppressEmail('user@test.dev', 'security_tip')).toBe(true);
+    expect(await shouldSuppressEmail('user@test.dev', 'product_update')).toBe(false);
+    expect(await shouldSuppressEmail('user@test.dev', 'security_tip')).toBe(false);
   });
 
   it('still sends essential mail to an account with no prefs at all', async () => {
@@ -416,7 +416,7 @@ describe('shouldSuppressEmail', () => {
     // assertion per category, so no future template can quietly widen it.
     mockFindUnique.mockResolvedValue({
       id: 'u1',
-      notificationPreferences: {
+      notificationPreferences: { prefsVersion: 2,
         push: true, tips: true, email: true, forms: true, offers: true, product: false, support: true,
         security: true, tipsPush: false, formsPush: true, tipsEmail: false, formsEmail: true,
         offersPush: true, emailPaused: false, offersEmail: false, productPush: true, supportPush: true,
@@ -455,7 +455,7 @@ describe('shouldSuppressEmail', () => {
     appConfig.mockResolvedValue({ value: { productUpdates: false, offersPromos: false, tips: true } });
     mockFindUnique.mockResolvedValue({
       id: 'u1',
-      notificationPreferences: { email: true, product: true, productEmail: true, tips: true, tipsEmail: true },
+      notificationPreferences: { prefsVersion: 2, email: true, product: true, productEmail: true, tips: true, tipsEmail: true },
       emailUnsubscribed: null,
     });
     expect(await shouldSuppressEmail('user@test.dev', 'product_update')).toBe(true);
@@ -466,7 +466,7 @@ describe('shouldSuppressEmail', () => {
     appConfig.mockResolvedValue({ value: { productUpdates: true, offersPromos: true, tips: true } });
     mockFindUnique.mockResolvedValue({
       id: 'u1',
-      notificationPreferences: { email: true, product: true, productEmail: false },
+      notificationPreferences: { prefsVersion: 2, email: true, product: true, productEmail: false },
       emailUnsubscribed: null,
     });
     expect(await shouldSuppressEmail('user@test.dev', 'product_update')).toBe(true);
@@ -475,7 +475,7 @@ describe('shouldSuppressEmail', () => {
   it('pause-everything stops category mail but never codes or security alerts', async () => {
     mockFindUnique.mockResolvedValue({
       id: 'u1',
-      notificationPreferences: {
+      notificationPreferences: { prefsVersion: 2,
         email: true, product: true, productEmail: true, tips: true, tipsEmail: true,
         emailPaused: true, emailPausedUntil: null,
       },
@@ -490,7 +490,7 @@ describe('shouldSuppressEmail', () => {
     // lift it.
     mockFindUnique.mockResolvedValue({
       id: 'u1',
-      notificationPreferences: {
+      notificationPreferences: { prefsVersion: 2,
         email: true, product: true, productEmail: true,
         emailPaused: true, emailPausedUntil: Date.now() - 1000,
       },
@@ -502,36 +502,35 @@ describe('shouldSuppressEmail', () => {
   it('the account recap follows the person\'s cadence opt-in, not a category switch', async () => {
     mockFindUnique.mockResolvedValue({
       id: 'u1',
-      notificationPreferences: { email: true, summaryEnabled: true },
+      notificationPreferences: { prefsVersion: 2, email: true, summaryEnabled: true },
       emailUnsubscribed: null,
     });
     expect(await shouldSuppressEmail('user@test.dev', 'weekly_summary', 'digest')).toBe(false);
     mockFindUnique.mockResolvedValue({
       id: 'u1',
-      notificationPreferences: { email: false, summaryEnabled: true },
+      notificationPreferences: { prefsVersion: 2, email: false, summaryEnabled: true },
       emailUnsubscribed: null,
     });
     expect(await shouldSuppressEmail('user@test.dev', 'weekly_summary', 'digest')).toBe(true);
-    // The opt-in is explicit: a stored false — or no answer at all, which the
-    // merged default reads as off — holds the recap back even if some sweep
-    // raced ahead and asked for it.
+    // A stored false still wins; a missing answer now takes the shipped
+    // default (on), the same way every other category does.
     mockFindUnique.mockResolvedValue({
       id: 'u1',
-      notificationPreferences: { email: true, summaryEnabled: false, digestEnabled: true },
+      notificationPreferences: { prefsVersion: 2, email: true, summaryEnabled: false, digestEnabled: true },
       emailUnsubscribed: null,
     });
     expect(await shouldSuppressEmail('user@test.dev', 'weekly_summary', 'digest')).toBe(true);
     mockFindUnique.mockResolvedValue({
       id: 'u1',
-      notificationPreferences: { email: true },
+      notificationPreferences: { prefsVersion: 2, email: true },
       emailUnsubscribed: null,
     });
-    expect(await shouldSuppressEmail('user@test.dev', 'weekly_summary', 'digest')).toBe(true);
+    expect(await shouldSuppressEmail('user@test.dev', 'weekly_summary', 'digest')).toBe(false);
     // digestEnabled governs digests, not the recap; summaryEnabled governs the
     // recap, not digests — each recurring mail answers only to its own switch.
     mockFindUnique.mockResolvedValue({
       id: 'u1',
-      notificationPreferences: { email: true, summaryEnabled: true, digestEnabled: false },
+      notificationPreferences: { prefsVersion: 2, email: true, summaryEnabled: true, digestEnabled: false },
       emailUnsubscribed: null,
     });
     expect(await shouldSuppressEmail('user@test.dev', 'weekly_summary', 'digest')).toBe(false);
@@ -545,7 +544,7 @@ describe('shouldSuppressEmail', () => {
     // the caller to have pre-checked.
     mockFindUnique.mockResolvedValue({
       id: 'u1',
-      notificationPreferences: { email: true, forms: true, formsEmail: false },
+      notificationPreferences: { prefsVersion: 2, email: true, forms: true, formsEmail: false },
       emailUnsubscribed: null,
     });
     expect(
@@ -553,7 +552,7 @@ describe('shouldSuppressEmail', () => {
     ).toBe(true);
     mockFindUnique.mockResolvedValue({
       id: 'u1',
-      notificationPreferences: { email: true, forms: false, formsEmail: true },
+      notificationPreferences: { prefsVersion: 2, email: true, forms: false, formsEmail: true },
       emailUnsubscribed: null,
     });
     expect(
@@ -563,7 +562,7 @@ describe('shouldSuppressEmail', () => {
     // stop it, product on does not start it.
     mockFindUnique.mockResolvedValue({
       id: 'u1',
-      notificationPreferences: { email: true, forms: true, formsEmail: true, product: false, productEmail: false },
+      notificationPreferences: { prefsVersion: 2, email: true, forms: true, formsEmail: true, product: false, productEmail: false },
       emailUnsubscribed: null,
     });
     expect(
@@ -581,7 +580,7 @@ describe('shouldSuppressEmail', () => {
     userEmail.mockImplementationOnce(async () => null);
     mockFindUnique.mockResolvedValue({
       id: 'u1',
-      notificationPreferences: {
+      notificationPreferences: { prefsVersion: 2,
         email: true, forms: true, formsEmail: false,
         summaryEnabled: false, digestEnabled: false,
       },
@@ -608,7 +607,7 @@ describe('shouldSuppressEmail', () => {
   it('suppresses during quiet hours (non-essential only)', async () => {
     mockFindUnique.mockResolvedValue({
       id: 'u1',
-      notificationPreferences: {
+      notificationPreferences: { prefsVersion: 2,
         email: true, productEmail: true,
         quietHoursEnabled: true, quietHoursStart: '22:00', quietHoursEnd: '08:00',
       },
@@ -667,7 +666,7 @@ describe('processUnsubscribe', () => {
 
   it('ignores attempts to unsubscribe from security (compulsory)', async () => {
     mockFindUnique.mockResolvedValue({
-      notificationPreferences: { email: true },
+      notificationPreferences: { prefsVersion: 2, email: true },
       emailUnsubscribed: { all: true },
     });
     const prefs = await processUnsubscribe('u1', 'security');
@@ -678,7 +677,7 @@ describe('processUnsubscribe', () => {
 
   it('writes category email toggle + unsub flag', async () => {
     mockFindUnique.mockResolvedValue({
-      notificationPreferences: { email: true, productEmail: true },
+      notificationPreferences: { prefsVersion: 2, email: true, productEmail: true },
       emailUnsubscribed: {},
     });
     const prefs = await processUnsubscribe('u1', 'product');
@@ -688,7 +687,7 @@ describe('processUnsubscribe', () => {
 
   it("'all' disables the global email toggle", async () => {
     mockFindUnique.mockResolvedValue({
-      notificationPreferences: { email: true },
+      notificationPreferences: { prefsVersion: 2, email: true },
       emailUnsubscribed: {},
     });
     const prefs = await processUnsubscribe('u1', 'all');
@@ -698,7 +697,7 @@ describe('processUnsubscribe', () => {
 
   it("'all' mirrors every channel off, like the settings master switch", async () => {
     mockFindUnique.mockResolvedValue({
-      notificationPreferences: { email: true, formsEmail: true, productEmail: true, supportEmail: true, tipsEmail: true, digestEnabled: true, summaryEnabled: true },
+      notificationPreferences: { prefsVersion: 2, email: true, formsEmail: true, productEmail: true, supportEmail: true, tipsEmail: true, digestEnabled: true, summaryEnabled: true },
       emailUnsubscribed: {},
     });
     const prefs = await processUnsubscribe('u1', 'all');
@@ -713,7 +712,7 @@ describe('processUnsubscribe', () => {
 
   it("'product' also stops tips mail (its gate never reads productEmail)", async () => {
     mockFindUnique.mockResolvedValue({
-      notificationPreferences: { email: true, productEmail: true, tipsEmail: true },
+      notificationPreferences: { prefsVersion: 2, email: true, productEmail: true, tipsEmail: true },
       emailUnsubscribed: {},
     });
     const prefs = await processUnsubscribe('u1', 'product');

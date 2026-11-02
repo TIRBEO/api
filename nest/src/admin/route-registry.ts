@@ -44,6 +44,14 @@ import * as AdminSessions from '@/app/api/admin/sessions/route';
 import * as AdminSignIns from '@/app/api/admin/sign-ins/route';
 import * as AdminStaff from '@/app/api/admin/staff/route';
 import * as AdminStaffRoles from '@/app/api/admin/staff/roles/route';
+import * as AdminGroups from '@/app/api/admin/groups/route';
+import * as AdminGroupById from '@/app/api/admin/groups/[id]/route';
+import * as AdminGroupMemberById from '@/app/api/admin/groups/[id]/members/[memberId]/route';
+import * as AdminOrgUnits from '@/app/api/admin/org-units/route';
+import * as AdminOrgUnitById from '@/app/api/admin/org-units/[id]/route';
+import * as AdminOrgUnitAssign from '@/app/api/admin/org-units/[id]/assign/route';
+import * as AdminApiKeys from '@/app/api/admin/api-keys/route';
+import * as AdminApiKeyById from '@/app/api/admin/api-keys/[id]/route';
 import * as AdminStats from '@/app/api/admin/stats/route';
 import * as AdminSupport from '@/app/api/admin/support/route';
 import { adminFeedbackHandler } from '@/features/feedback/feedbackHandlers';
@@ -106,6 +114,9 @@ export const ADMIN_LITERAL: Array<[string, RouteModule]> = [
   ['admin/sign-ins', AdminSignIns],
   ['admin/staff', AdminStaff],
   ['admin/staff/roles', AdminStaffRoles],
+  ['admin/groups', AdminGroups],
+  ['admin/org-units', AdminOrgUnits],
+  ['admin/api-keys', AdminApiKeys],
   ['admin/stats', AdminStats],
   ['admin/feedback', { GET: adminFeedbackHandler }],
   ['admin/support', AdminSupport],
@@ -127,8 +138,15 @@ export interface AdminParamEntry {
 /* Ordered by specificity. Each entry's regex must fully match the path (after /api/) and
  * its `keys` line up with the capture groups so we can rebuild Next's `{ params }`. */
 export const ADMIN_PARAMS: AdminParamEntry[] = [
+  // Two-segment param routes first — their exact shape cannot be swallowed by
+  // the single-segment entries below.
+  { pattern: /^admin\/groups\/([^/]+)\/members\/([^/]+)$/, keys: ['id', 'memberId'], module: AdminGroupMemberById },
+  { pattern: /^admin\/org-units\/([^/]+)\/assign$/, keys: ['id'], module: AdminOrgUnitAssign },
   { pattern: /^admin\/email\/templates\/([^/]+)$/, keys: ['id'], module: AdminEmailTemplateById },
   { pattern: /^admin\/appeals\/([^/]+)$/, keys: ['id'], module: AdminAppealById },
+  { pattern: /^admin\/groups\/([^/]+)$/, keys: ['id'], module: AdminGroupById },
+  { pattern: /^admin\/org-units\/([^/]+)$/, keys: ['id'], module: AdminOrgUnitById },
+  { pattern: /^admin\/api-keys\/([^/]+)$/, keys: ['id'], module: AdminApiKeyById },
   { pattern: /^admin\/devices\/([^/]+)$/, keys: ['id'], module: AdminDeviceById },
   { pattern: /^admin\/sessions\/([^/]+)$/, keys: ['id'], module: AdminSessionById },
   { pattern: /^admin\/passkeys\/([^/]+)$/, keys: ['id'], module: AdminPasskeyById },

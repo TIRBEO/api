@@ -1,5 +1,6 @@
 import { prisma } from '@/infrastructure/db/prisma';
 import { isEmailPaused } from '@/features/email/emailPrefs';
+import { normalizeNotificationPrefs } from '@/features/notifications/notifications';
 import {
   attentionPanel,
   cardItem,
@@ -172,7 +173,8 @@ export async function sendAccountSummaries() {
     // Notification preferences live only in `user_preferences.notif`.
     const candidates = await prisma.$queryRaw<{ userId: string }[]>`
       SELECT "user_id" AS "userId" FROM "public"."user_preferences"
-        WHERE COALESCE("notif" ->> 'summaryEnabled', '') = 'true'
+        WHERE ("notif" ->> 'prefsVersion') IS NULL
+           OR COALESCE("notif" ->> 'summaryEnabled', '') = 'true'
       LIMIT 5000`;
     if (!candidates.length) return;
 
@@ -189,7 +191,7 @@ export async function sendAccountSummaries() {
     const now = new Date();
     for (const row of rows) {
       if (row.status !== 'active' || !row.emails?.[0]?.address) continue;
-      const choice = recapChoice(row.preferences?.notif);
+      const choice = recapChoice(normalizeNotificationPrefs(obj(row.preferences?.notif)));
       if (!choice.summaryEnabled || choice.mailBlocked) continue;
       const periodMs = frequencyToMs(choice.summaryFrequency);
       /* The window opens at whichever came later — the last mail that went out,
@@ -445,7 +447,8 @@ export async function sendReactivationEmails() {
     // live only in `user_preferences.notif`.
     const candidates = await prisma.$queryRaw<{ userId: string }[]>`
       SELECT "user_id" AS "userId" FROM "public"."user_preferences"
-        WHERE COALESCE("notif" ->> 'offersEmail', '') = 'true'
+        WHERE ("notif" ->> 'prefsVersion') IS NULL
+           OR COALESCE("notif" ->> 'offersEmail', '') = 'true'
       LIMIT 2000`;
     if (!candidates.length) return;
 

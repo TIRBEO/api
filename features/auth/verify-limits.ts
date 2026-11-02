@@ -31,6 +31,13 @@ const DEFAULT_MAXES: Record<string, number> = {
   'otp': 5,
   'recovery': 5,
   'signup-otp': 5,
+  // Password-reset buckets must match the send gate (authHandlers hardcodes a
+  // 5-per-window check) and resend-cooldown's MAX_ATTEMPTS_PER_WINDOW (5). With
+  // no entry here they fell back to 3, so the client showed "5 left" while the
+  // server had already exhausted its 3 — sends silently stopped mid-window.
+  'pw-reset-otp': 5,
+  'pw-reset-link': 3,
+  'pw-reset-recovery': 5,
   'global-email': 5,
   'global-ip': 20,
 };

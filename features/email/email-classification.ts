@@ -50,12 +50,13 @@ export const ESSENTIAL_TEMPLATES = new Set([
  * The split follows what each service's reputation is for: Brevo carries the
  * marketing/digest family (product news, digests, recaps, tips, reactivation,
  * maintenance) where an unsubscribe link and a bulk-sending domain belong —
- * updates.tirbeo.com is authenticated and branded there. Resend keeps every
- * essential/auth delivery (OTPs, resets, magic links, security alerts, support
- * replies), because a one-time code must never share sending history with a
- * promotional blast. Anything unknown stays on Resend: it is the path that has
- * always worked, and a misclassified digest is a annoyance while a misclassified
- * OTP is a failed login.
+ * every Brevo sender lives on an authenticated, DMARC-branded subdomain
+ * (marketing / digests / updates / the apex, see BREVO_SENDER_BY_DOMAIN in
+ * email.ts). Resend keeps every essential/auth delivery (OTPs, resets, magic
+ * links, security alerts, support replies), because a one-time code must never
+ * share sending history with a promotional blast. Anything unknown stays on
+ * Resend: it is the path that has always worked, and a misclassified digest is
+ * an annoyance while a misclassified OTP is a failed login.
  */
 export const BREVO_TEMPLATES = new Set([
   'product_update',
@@ -66,6 +67,21 @@ export const BREVO_TEMPLATES = new Set([
   'maintenance_notification',
   'maintenance_complete',
 ]);
+
+/* Which Brevo sender each template goes out as, by the sender's verified
+   identity: product announcements are brand-forward (Tirbeo Products), the
+   recurring reading habit belongs to the digest mailbox (Tirbeo Digests),
+   account-adjacent notices ride the general updates mailbox (Tirbeo Mails).
+   An unlisted template sends from its category default (updates.tirbeo.com). */
+export const BREVO_TEMPLATE_SENDER: Record<string, string> = {
+  product_update: 'marketing.tirbeo.com',
+  reactivation: 'marketing.tirbeo.com',
+  notification_digest: 'digests.tirbeo.com',
+  weekly_summary: 'digests.tirbeo.com',
+  security_tip: 'updates.tirbeo.com',
+  maintenance_notification: 'updates.tirbeo.com',
+  maintenance_complete: 'updates.tirbeo.com',
+};
 
 /** True when this template should go out through Brevo. */
 export function usesBrevo(templateName?: string): boolean {

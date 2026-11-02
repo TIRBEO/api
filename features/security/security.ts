@@ -346,7 +346,7 @@ export async function notifyAdminsOfSupportRequest(input: {
        beside the request, no notification on the account, no record of the
        answer on either side. The panel's reply box is the one door that does
        all three, so this button goes there and quotes the code it is about. */
-    const replyHref = `${consoleUrl}/admin/overview/support/${encodeURIComponent(input.refCode)}`;
+    const replyHref = `${consoleUrl}/admin/helpdesk/support/${encodeURIComponent(input.refCode)}`;
 
     await Promise.all(recipients.map(email =>
       sendTemplateEmail(email, 'support_request_admin', {

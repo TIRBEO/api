@@ -1144,7 +1144,7 @@ async function dispatch(request: NextRequest, slug: string[], method: string) {
       // Event ID is deterministic per fault signature and recorded in
       // activity_events — the same error shows the same ID (so users quoting
       // it match what staff see) and it is findable in admin by that code.
-      const syEventId = await systemFaultRef(`${method} ${route.path} ${err?.name || 'Error'}: ${err?.message || ''}`);
+      const syEventId = await systemFaultRef(`${method} ${route.path} ${err?.name || 'Error'}: ${err?.message || ''}`, session?.userId);
       console.error(`[HANDLER] System event ID for ${method} ${pathStr}: ${syEventId}`);
       if (/callback$/.test(route.path) && (request.headers.get('accept') || '').includes('text/html')) {
         // OAuth callbacks are browser navigations; a JSON 500 is a dead-end
@@ -1165,7 +1165,7 @@ async function dispatch(request: NextRequest, slug: string[], method: string) {
       try {
         const body = await resp.clone().json() as Record<string, unknown> | null;
         if (body && typeof body === 'object' && !body.eventId) {
-          const code = await systemFaultRef(`${method} ${route.path} ${String(body.error || 'server error')}`);
+          const code = await systemFaultRef(`${method} ${route.path} ${String(body.error || 'server error')}`, session?.userId);
           resp = NextResponse.json(
             { ...body, eventId: code },
             { status: resp.status, headers: { 'X-Event-Id': code } },

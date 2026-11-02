@@ -1114,7 +1114,7 @@ function logOauthFailure(request: NextRequest, provider: string, reason: string,
 async function oauthFail(request: NextRequest, reason: string, detail?: string): Promise<NextResponse> {
   const provider = request.nextUrl.pathname.match(/auth\/(google|github|discord)/)?.[1] ?? 'oauth';
   let ref = '';
-  try { ref = await systemFaultRef(`oauth ${provider} ${reason} ${detail || ''}`); } catch { /* no id beats no redirect */ }
+  try { ref = await systemFaultRef(`oauth ${provider} ${reason} ${detail || ''}`, (await getSession(request).catch(() => null))?.userId ?? undefined); } catch { /* no id beats no redirect */ }
   const base = (prodSafeEnvUrl(process.env.ACCOUNTS_URL) || getAccountsBaseUrl()).replace(/\/$/, '');
   const url = new URL(`${base}/login`);
   url.searchParams.set('error', `oauth_${provider}_${reason}`);

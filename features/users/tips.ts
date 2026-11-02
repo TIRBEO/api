@@ -197,7 +197,10 @@ async function eligibleUserIds(): Promise<Array<{ id: string; createdAt: Date | 
     FROM "public"."users" u
     LEFT JOIN "public"."user_preferences" p ON p."user_id" = u."id"
     WHERE u."status" NOT IN ('deleted', 'banned', 'suspended')
-      AND COALESCE((p."notif" ->> 'tipsEmail')::boolean, false)
+      AND (
+        (p."notif" ->> 'prefsVersion') IS NULL
+        OR COALESCE((p."notif" ->> 'tipsEmail')::boolean, false)
+      )
       AND COALESCE((p."notif" ->> 'email')::boolean, true)
     LIMIT 2000`;
 }

@@ -194,7 +194,8 @@ export function createHttpRedisClient(name: string, options: HttpRedisOptions): 
         const maxA = Number(argv[3]);
         const ttlMs = Number(argv[4]);
         const fields: string[] = await send('HMGET', key, 'c', 'ws', 'ls').then((r: any) => r.map((v: any) => (v == null ? '0' : String(v))));
-        let [c, ws, ls] = [Number(fields[0] || 0), Number(fields[1] || 0), Number(fields[2] || 0)];
+        let [c, ws] = [Number(fields[0] || 0), Number(fields[1] || 0)];
+        const ls = Number(fields[2] || 0);
         if (ws > 0 && now - ws >= winMs) { c = 0; ws = 0; }
         if (ws > 0 && c >= maxA) return [0, winMs - (now - ws), 'window'];
         if (ls > 0 && now - ls < cdMs) return [0, cdMs - (now - ls), 'cooldown'];
@@ -217,7 +218,8 @@ export function createHttpRedisClient(name: string, options: HttpRedisOptions): 
           return [Number(count) || 0, Number(pttl) || -1];
         }
         const tx = await sendTx([['INCR', key], ['PTTL', key]]);
-        let [count, pttl] = [Number(tx[0]), Number(tx[1])];
+        const count = Number(tx[0]);
+        let pttl = Number(tx[1]);
         if (count === 1 || pttl < 0) { await send('PEXPIRE', key, winMs); pttl = winMs; }
         return [count, pttl];
       }
