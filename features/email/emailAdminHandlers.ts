@@ -4,6 +4,7 @@ import { prisma } from '@/infrastructure/db/prisma';
 import { requirePermission } from '@/features/auth/http-guards';
 import { sendEmail, sendTemplateEmail } from '@/features/email/email';
 import { EMAIL_CACHE_KEYS, invalidateConfigCache, invalidateEmailTemplate } from '@/features/email/emailCache';
+import { FIXED_TEMPLATES } from '@/features/email/email-kinds';
 import { z } from 'zod';
 
 // The email_settings table is gone — admin config now lives in the
@@ -89,9 +90,12 @@ export async function emailConfigHandler(request: NextRequest) {
 
 // The admin UI was built against { name, htmlBody } — keep that shape on the
 // wire while the table uses slug/html.
+/** The panel lists both families, so each row says which one it is: fixed mail
+    is sent with its own words, variable mail may be written by the model. */
 function templateForUi(t: any) {
   if (!t) return t;
-  return { ...t, name: t.slug, htmlBody: t.html };
+  const fixed = FIXED_TEMPLATES.has(t.slug);
+  return { ...t, name: t.slug, htmlBody: t.html, kind: fixed ? 'fixed' : 'variable' };
 }
 
 // GET /api/email/templates — list all templates
@@ -390,5 +394,338 @@ export async function adminEmailDetailHandler(request: NextRequest, id: string) 
   } catch (err: any) {
     console.error('[ADMIN EMAIL DETAIL]', err?.message || err);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+  }
+}
+
+/* ─── AI copy: generate or rewrite a mail body ──────────────────────────
+   `notifications.send` is the power, because the output is mail copy a staff
+   member is about to send under the platform's name. The provider is Gemini
+   (free tier); see features/email/email-ai.ts. Nothing personal is sent —
+   only the purpose, the tone and any text the caller pastes in. */
+const aiGenerateSchema = z.object({
+  task: z.enum(['generate', 'subject', 'tone', 'translate']).default('generate'),
+  event: z.string().min(3).max(200),
+  tone: z.string().max(60).optional(),
+  instruction: z.string().max(1000).optional(),
+  targetLang: z.string().max(40).optional(),
+  source: z.string().max(4000).optional(),
+  effort: z.enum(['cheap', 'strong']).optional(),
+});
+
+export async function adminEmailGenerateHandler(request: NextRequest) {
+  try {
+    const session = await requirePermission(request, 'notifications.send');
+    if (session instanceof NextResponse) return session;
+
+    const { isEmailAiConfigured, emailAiProvider, generateEmailCopy } = await import('@/features/email/email-ai');
+    if (!isEmailAiConfigured()) {
+      return NextResponse.json(
+                { error: 'Email AI is not configured. Set OPENROUTER_API_KEY (https://openrouter.ai).' },
+        { status: 503 },
+      );
+    }
+
+    const parsed = aiGenerateSchema.safeParse(await request.json().catch(() => ({})));
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || 'Invalid request', field: parsed.error.issues[0]?.path?.[0] },
+        { status: 400 },
+      );
+    }
+
+    const copy = await generateEmailCopy(parsed.data);
+    return NextResponse.json({ ok: true, provider: emailAiProvider(), copy });
+  } catch (err: any) {
+    console.error('[ADMIN EMAIL GENERATE]', err?.message || err);
+    return NextResponse.json(
+      { error: err?.message || 'Email copy generation failed' },
+      { status: 502 },
+    );
+  }
+}
+
+/* ─── Compose: the two families, one endpoint ───────────────────────────────
+   Fixed mail (a code, a reset, an alert) is rendered from the built-in
+   catalogue and sent as it is. Variable mail is written by the model, rendered
+   into the same shell, and sent to the chosen addresses.
+
+   `send: false` (the default) returns the rendered mail and sends nothing, so
+   an operator can look at the words before a person does. Nothing personal is
+   given to the model — only the purpose, the tone and any pasted instruction. */
+
+const composeSchema = z.object({
+  kind: z.enum(['fixed', 'variable']).default('variable'),
+  to: z.array(z.string().email()).min(1).max(50),
+  send: z.boolean().default(false),
+
+  // Fixed mail
+  template: z.string().min(1).max(80).optional(),
+  variables: z.record(z.string(), z.string()).optional(),
+
+  // Variable mail
+  event: z.string().min(3).max(200).optional(),
+  tone: z.string().max(60).optional(),
+  instruction: z.string().max(1000).optional(),
+  targetLang: z.string().max(40).optional(),
+  title: z.string().max(140).optional(),
+  intro: z.string().max(400).optional(),
+  preheader: z.string().max(200).optional(),
+  actionUrl: z.string().url().optional(),
+  /** Copy an operator already edited. When present, the model is not called. */
+  subject: z.string().min(1).max(160).optional(),
+  blocks: z.array(z.object({
+    type: z.enum(['paragraph', 'bullet', 'quote', 'signature', 'button']),
+    text: z.string().min(1).max(2000),
+    label: z.string().min(1).max(80).optional(),
+  })).min(1).max(25).optional(),
+});
+
+export async function adminEmailComposeHandler(request: NextRequest) {
+  try {
+    const session = await requirePermission(request, 'notifications.send');
+    if (session instanceof NextResponse) return session;
+
+    const parsed = composeSchema.safeParse(await request.json().catch(() => ({})));
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || 'Invalid request', field: parsed.error.issues[0]?.path?.[0] },
+        { status: 400 },
+      );
+    }
+    const body = parsed.data;
+    const { getBranding } = await import('@/features/branding/branding');
+    const { mailKind } = await import('@/features/email/email-kinds');
+    const branding = await getBranding().catch(() => ({ logoUrl: '', brandName: 'Tirbeo' } as any));
+
+    /* ── Fixed: the words already exist, so nothing is generated ── */
+    if (body.kind === 'fixed') {
+      if (!body.template) {
+        return NextResponse.json({ error: 'A template name is required for fixed mail.' }, { status: 400 });
+      }
+      if (mailKind(body.template) !== 'fixed') {
+        return NextResponse.json(
+          { error: `"${body.template}" is not a fixed template. Send it as variable mail instead.` },
+          { status: 400 },
+        );
+      }
+      const { getTemplate, renderTemplate } = await import('@/features/email/email-templates');
+      const template = getTemplate(body.template, branding.logoUrl || '');
+      if (!template) {
+        return NextResponse.json({ error: `Unknown template "${body.template}".` }, { status: 404 });
+      }
+      /* The preview must show the mail as the reader gets it: the variables
+         filled in, and no `{{unsubscribeSection}}` left in the footer. */
+      const previewVars = {
+        ...(body.variables || {}),
+        logoUrl: branding.logoUrl || '',
+        unsubscribeSection: '',
+      };
+      const preview = renderTemplate(template.html, previewVars, new Set(['unsubscribeSection']));
+      const previewSubject = renderTemplate(template.subject, previewVars);
+
+      if (!body.send) {
+        return NextResponse.json({ ok: true, kind: 'fixed', subject: previewSubject, html: preview, sent: 0 });
+      }
+
+      const results: Array<{ to: string; ok: boolean; error?: string }> = [];
+      for (const to of body.to) {
+        const result = await sendTemplateEmail(to, body.template, body.variables || {}, {
+          metadata: { kind: 'fixed', template: body.template, byAdmin: session.userId },
+        });
+        results.push({ to, ok: result.success !== false, error: result.error });
+      }
+      return NextResponse.json({
+        ok: results.every((r) => r.ok),
+        kind: 'fixed',
+        sent: results.filter((r) => r.ok).length,
+        results,
+      });
+    }
+
+    /* ── Variable: the model writes it, or the operator already did ── */
+    let copy: { subject: string; blocks: any[] };
+    let provider: string | null = null;
+
+    if (body.subject && body.blocks) {
+      copy = { subject: body.subject, blocks: body.blocks };
+    } else {
+      const { isEmailAiConfigured, emailAiProvider, generateEmailCopy } = await import('@/features/email/email-ai');
+      if (!isEmailAiConfigured()) {
+        return NextResponse.json(
+          {
+            error:
+              'Email AI is not configured. Set OPENROUTER_API_KEY (https://openrouter.ai).',
+          },
+          { status: 503 },
+        );
+      }
+      copy = await generateEmailCopy({
+        task: 'generate',
+        event: body.event || body.title || 'product update',
+        tone: body.tone,
+        instruction: body.instruction,
+        targetLang: body.targetLang,
+        effort: 'strong',
+      });
+      provider = emailAiProvider();
+    }
+
+    const { renderEmailCopy } = await import('@/features/email/email-render-copy');
+    const { buildUnsubscribeUrl } = await import('@/features/email/emailPrefs');
+    const ok: Array<{ to: string; ok: boolean; error?: string }> = [];
+
+    if (!body.send) {
+      const unsub = await buildUnsubscribeUrl(body.to[0]).catch(() => null);
+      const rendered = renderEmailCopy(copy as any, {
+        title: body.title,
+        intro: body.intro,
+        preheader: body.preheader,
+        tone: 'brand',
+        actionUrl: body.actionUrl,
+        unsubscribeUrl: unsub || '',
+        logo: branding.logoUrl || '',
+      });
+      return NextResponse.json({
+        ok: true,
+        kind: 'variable',
+        provider,
+        subject: rendered.subject,
+        html: rendered.html,
+        copy,
+        sent: 0,
+      });
+    }
+
+    for (const to of body.to) {
+      const unsub = await buildUnsubscribeUrl(to).catch(() => null);
+      const rendered = renderEmailCopy(copy as any, {
+        title: body.title,
+        intro: body.intro,
+        preheader: body.preheader,
+        tone: 'brand',
+        actionUrl: body.actionUrl,
+        unsubscribeUrl: unsub || '',
+        logo: branding.logoUrl || '',
+      });
+      /* `product_update` is deliberate: it is the template the preference gate,
+         the provider routing and the ledger already understand, so an account
+         that switched product mail off is not written to by a new path that
+         forgot to ask. The AI origin is recorded in metadata. */
+      const result = await sendEmail(to, rendered.subject, rendered.html, {
+        templateName: 'product_update',
+        metadata: { kind: 'variable', provider, event: body.event, byAdmin: session.userId, ai: !body.blocks },
+      });
+      ok.push({ to, ok: result.success !== false, error: result.error });
+    }
+
+    return NextResponse.json({
+      ok: ok.every((r) => r.ok),
+      kind: 'variable',
+      provider,
+      sent: ok.filter((r) => r.ok).length,
+      results: ok,
+    });
+  } catch (err: any) {
+    console.error('[ADMIN EMAIL COMPOSE]', err?.message || err);
+    return NextResponse.json(
+      { error: err?.message || 'The mail could not be composed' },
+      { status: 502 },
+    );
+  }
+}
+
+/* ─── Engine 02: behavioral assistance rules ───────────────────────────────
+   GET overview + config, PATCH thresholds/caps, POST run the unfinished-
+   journey sweep now. Decisions themselves live in the activity ledger
+   (kind 'email.behavioral_decision'), so the security log answers "why was
+   this sent / not sent?" per user. */
+export async function behavioralEmailHandler(request: NextRequest) {
+  try {
+    const method = request.method.toUpperCase();
+    const session = await requirePermission(request, method === 'GET' ? 'email.read' : 'email.configure');
+    if (session instanceof NextResponse) return session;
+
+    const { behavioralOverview, saveBehavioralConfig, runIncompleteJourneySweep, runAiBehavioralScan, runRecentActivitySweep } =
+      await import('@/features/email/behavioral-email');
+
+    if (method === 'GET') {
+      return NextResponse.json(await behavioralOverview());
+    }
+    if (method === 'PATCH') {
+      const body = await request.json().catch(() => ({}));
+      const config = await saveBehavioralConfig(body);
+      return NextResponse.json({ ok: true, config });
+    }
+    if (method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const mode = String((body as any)?.mode || 'sweep');
+      const { enqueueBehavioralJob, runBehavioralWorkerOnce } = await import('@/features/email/behavioral-worker');
+      const stamp = Date.now();
+      if (mode === 'ai-scan' || mode === 'full') {
+        await enqueueBehavioralJob('ai_scan', {}, { dedupeKey: `ai-scan:${stamp}` }).catch(() => null);
+      }
+      if (mode === 'sweep' || mode === 'full') {
+        await enqueueBehavioralJob('recent_scan', {}, { dedupeKey: `recent-scan:${stamp}` }).catch(() => null);
+      }
+      const stats = await runBehavioralWorkerOnce({ limit: 25 }).catch(() => null);
+      return NextResponse.json({ ok: true, mode, queued: true, ...stats });
+    }
+    return NextResponse.json({ error: 'Method not allowed' }, { status: 405 });
+  } catch (err: any) {
+    console.error('[BEHAVIORAL EMAIL]', err?.message || err);
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+  }
+}
+
+/* ─── Engine 02 test: analyze one address, optionally send its best mail ──
+   Dry-runs every behavioral rule against the stored activity for one
+   address, with an optional AI wording draft. `send` delivers the approved
+   template for the top recommendation only; `force` bypasses cooldown/caps
+   for testing (still respects disabled rules and resolved issues). */
+const behavioralTestSchema = z.object({
+  email: z.string().email(),
+  send: z.boolean().default(false),
+  force: z.boolean().default(false),
+  ai: z.boolean().default(true),
+});
+
+export async function behavioralEmailTestHandler(request: NextRequest) {
+  try {
+    const session = await requirePermission(request, 'email.configure');
+    if (session instanceof NextResponse) return session;
+
+    const parsed = behavioralTestSchema.safeParse(await request.json().catch(() => ({})));
+    if (!parsed.success) {
+      return NextResponse.json({ error: parsed.error.issues[0]?.message || 'Invalid request' }, { status: 400 });
+    }
+    const { analyzeEmailActivity, sendBehavioralRecommendation } =
+      await import('@/features/email/behavioral-email');
+    const analysis = await analyzeEmailActivity(parsed.data.email, { ai: parsed.data.ai });
+    if (!parsed.data.send) {
+      return NextResponse.json({ ok: true, sent: false, analysis });
+    }
+    const rec =
+      (analysis.topRecommendation && (analysis.topRecommendation.decision === 'send' || parsed.data.force)
+        ? analysis.topRecommendation
+        : null) ??
+      analysis.recommendations.find((r) => r.templateSlug && (r.decision === 'send' || (parsed.data.force && r.action === 'send' && r.count > 0)));
+    if (!rec) {
+      return NextResponse.json({ ok: true, sent: false, reason: 'no_sendable_recommendation', analysis });
+    }
+    const aiDraft: any = (analysis as any).ai?.draft;
+    const sent = await sendBehavioralRecommendation({
+      email: parsed.data.email,
+      recommendation: rec,
+      force: parsed.data.force,
+      mailbox: analysis.mailbox,
+      sender: (analysis as any).sender ?? undefined,
+      aiCopy: aiDraft?.subject && Array.isArray(aiDraft.blocks)
+        ? { subject: aiDraft.subject, blocks: aiDraft.blocks, tone: (analysis as any).aiAnalysis?.tone }
+        : undefined,
+    });
+    return NextResponse.json({ ok: true, sent, ruleId: rec.ruleId, templateSlug: rec.templateSlug, mailbox: analysis.mailbox, analysis });
+  } catch (err: any) {
+    console.error('[BEHAVIORAL EMAIL TEST]', err?.message || err);
+    return NextResponse.json({ error: err?.message || 'Behavioral analysis failed' }, { status: 500 });
   }
 }

@@ -1,20 +1,21 @@
 import { resolveLoginLocation, resolveLoginPlace } from '@/shared/geo';
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/infrastructure/db/prisma';
 import { generateOtpCode, storeOtp, verifyOtpCode, verifyOtpCodeByAddress, sendEmailOtp } from '@/features/auth/otp';
-import { generateOtpCode as genSignupOtp, storeSignupOtp, verifySignupOtp, sendSignupOtpEmail, checkSignupOtp } from '@/features/auth/signup-otp';
+import { generateOtpCode as genSignupOtp, storeSignupOtp, verifySignupOtp, sendSignupOtpEmail, checkSignupOtp, otpAttemptsLeft, wrongCodeMessage } from '@/features/auth/signup-otp';
 import { hashPassword, verifyPassword, hashOtpCode, hashRecoveryCode } from '@/features/auth/password';
 import { encryptSecret } from '@/features/auth/secret-box';
 import { createSession, setSessionCookie, clearSessionCookie, clearCsrfCookie, revokeSession, rotateRefreshToken, REFRESH_COOKIE_NAME, COOKIE_DOMAIN, isSessionUnavailable } from '@/features/auth/session';
 import { resolveTirbeoIdentifier, setRecoveryContact, tirbeoEmailFor, upsertMailAccount, recordProvisioning, fetchLoginUserById, fetchLoginUserByEmail, isTirbeoEmail, parseTirbeoIdentifier, TIRBEO_MAIL_DOMAIN, type LoginUser } from '@/features/identity/tirbeo';
 import { createSupabaseAuthUser } from '@/features/auth/supabase-admin';
 import { getSession, requirePermission } from '@/features/auth/http-guards';
-import { signTemp2faToken, verifyTemp2faToken, signMagicLinkToken, verifyMagicLinkToken, signOauthStateToken, verifyOauthStateToken, verifySuspiciousLoginToken, verifySessionRevokeToken, signTempPasswordChangeToken, signMergeToken, verifyMergeToken, signPendingSignupToken, verifyPendingSignupToken, signConsentToken, verifyConsentToken, verifyPasswordResetToken } from '@/features/auth/jwt';
+import { signTemp2faToken, verifyTemp2faToken, signMagicLinkToken, verifyMagicLinkToken, signOauthStateToken, verifyOauthStateToken, verifySuspiciousLoginToken, verifySessionRevokeToken, signTempPasswordChangeToken, signMergeToken, verifyMergeToken, signPendingSignupToken, verifyPendingSignupToken, signConsentToken, verifyConsentToken, verifyPasswordResetToken, signEmailProof, verifyEmailProof } from '@/features/auth/jwt';
 
 import { verifyTotp } from '@/features/auth/totp';
 import { sendTemplateEmail, sendTemplateEmailAfter } from '@/features/email/email';
 import { sanitizeInput, logSecurityEvent, recordLoginHistory, logRateLimited, emailDomainOf, notifyAdmins, alertAdminPanelAttempt } from '@/features/security/security';
+import { scheduleBehavioralJob } from '@/features/email/behavioral-worker';
 import { notifySuspiciousLogin } from '@/features/security/suspiciousLoginAlert';
 import { requestPasswordReset, requestPasswordResetOtp, requestPasswordResetMagicLink, requestPasswordResetRecovery, verifyPasswordReset, confirmPasswordReset } from '@/features/auth/password-reset';
 import { createAuditEvent } from '@/features/security/audit';
@@ -245,23 +246,27 @@ async function suspensionUntil(userId: string): Promise<Date | null> {
 }
 
 // Magic links: the magic_links table is gone — single-use jti lives in Redis.
+// No Redis (local dev, a cache outage) must not make every fresh link look
+// spent: the store reports 'untracked' and the signed token's own 15-minute
+// expiry carries the link, exactly like password-reset tokens (jwt.ts).
+// Only a tracked jti that is gone counts as a replay.
 async function storeMagicJti(jti: string, userId: string, ttlMs: number): Promise<void> {
   const r = redisSafe();
   if (!r) return;
   await r.set(`magic:${jti}`, userId, 'PX', ttlMs).catch(() => {});
 }
 
-async function consumeMagicJti(jti: string): Promise<string | null> {
+async function consumeMagicJti(jti: string): Promise<'live' | 'spent' | 'untracked'> {
   const r = redisSafe();
-  if (!r) return null;
+  if (!r) return 'untracked';
   try {
     const v = await r.eval(
       "local x = redis.call('GET', KEYS[1]) if x then redis.call('DEL', KEYS[1]) end return x or ''",
       1, `magic:${jti}`,
     );
-    return typeof v === 'string' && v ? v : null;
+    return typeof v === 'string' && v ? 'live' : 'spent';
   } catch {
-    return null;
+    return 'untracked';
   }
 }
 
@@ -1114,7 +1119,21 @@ function logOauthFailure(request: NextRequest, provider: string, reason: string,
 async function oauthFail(request: NextRequest, reason: string, detail?: string): Promise<NextResponse> {
   const provider = request.nextUrl.pathname.match(/auth\/(google|github|discord)/)?.[1] ?? 'oauth';
   let ref = '';
-  try { ref = await systemFaultRef(`oauth ${provider} ${reason} ${detail || ''}`, (await getSession(request).catch(() => null))?.userId ?? undefined); } catch { /* no id beats no redirect */ }
+  try {
+    ref = await systemFaultRef(
+      `oauth ${provider} ${reason} ${detail || ''}`,
+      (await getSession(request).catch(() => null))?.userId ?? undefined,
+      {
+        provider,
+        reason,
+        path: request.nextUrl.pathname,
+        method: request.method,
+        ip: clientIpOrUnknown(request.headers),
+        userAgent: request.headers.get('user-agent') || undefined,
+        extra: detail ? { detail: detail.slice(0, 200) } : undefined,
+      },
+    );
+  } catch { /* no id beats no redirect */ }
   const base = (prodSafeEnvUrl(process.env.ACCOUNTS_URL) || getAccountsBaseUrl()).replace(/\/$/, '');
   const url = new URL(`${base}/login`);
   url.searchParams.set('error', `oauth_${provider}_${reason}`);
@@ -1207,6 +1226,7 @@ export async function loginHandler(request: NextRequest) {
       logSecurityEvent({ request, userId: user.id, eventType: 'auth.login_failed', details: { reason: 'wrong_password' } }).catch(() => {});
       // Record failed login attempt (user_logins + activity_events)
       recordLoginHistory({ request, userId: user.id, email: user.email || '', success: false, method: 'password' }).catch(() => {});
+      scheduleBehavioralJob('analyze_user', { userId: user.id, email: user.email || '' }, { dedupeKey: `analyze:user:${user.id}` });
       return NextResponse.json({ error: 'Invalid email or username or password' }, { status: 401 });
     }
 
@@ -1677,8 +1697,25 @@ export async function emailExistsHandler(request: NextRequest) {
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return NextResponse.json({ exists: false }, { status: 200 });
     }
+    /* The proof is the server-side lock for the next step: the code, magic
+       link and reset endpoints read this cookie and ignore any email typed
+       into their own request. Only the checked address can be targeted. */
+    const emailResponse = async (body: EmailExistsResult) => {
+      const res = NextResponse.json(body, { status: 200 });
+      if (body.exists) {
+        res.cookies.set('__email_proof', await signEmailProof(email), {
+          httpOnly: true,
+          sameSite: 'lax',
+          secure: process.env.NODE_ENV === 'production',
+          path: '/api/auth',
+          maxAge: 600,
+        });
+      }
+      return res;
+    };
+
     const cached = emailExistsCache.get(email);
-    if (cached) return NextResponse.json(cached, { status: 200 });
+    if (cached) return emailResponse(cached);
 
     const userId = await userIdForEmail(email);
     if (!userId) {
@@ -1710,7 +1747,7 @@ export async function emailExistsHandler(request: NextRequest) {
       photoUrl: row?.profile?.photoUrl ?? null,
       ...recoveryOption((row?.emails ?? []) as any, primary?.address ?? null) };
     emailExistsCache.set(email, result);
-    return NextResponse.json(result, { status: 200 });
+    return emailResponse(result);
   } catch (err: any) {
     console.error('[EMAIL-EXISTS]', err?.message || err);
     return NextResponse.json({ error: 'Could not check email' }, { status: 500 });
@@ -1853,7 +1890,8 @@ export async function signupHandler(request: NextRequest) {
     if (otpCode) {
       preVerifiedEmail = await verifySignupOtp(accountEmail, otpCode);
       if (!preVerifiedEmail) {
-        return NextResponse.json({ error: 'Invalid or expired verification code' }, { status: 400 });
+        const left = await otpAttemptsLeft(accountEmail);
+        return NextResponse.json({ error: wrongCodeMessage(left), attemptsLeft: left }, { status: 400 });
       }
     }
     // External provider emails must be proven via OTP; @tirbeo.com identities
@@ -2067,6 +2105,7 @@ export async function requestSignupOtpHandler(request: NextRequest) {
     } catch (emailErr) {
       console.error('[SIGNUP OTP] Email send error:', emailErr);
     }
+    scheduleBehavioralJob('analyze_email', { email: email.toLowerCase() }, { dedupeKey: `analyze:email:${email.toLowerCase()}` });
     return NextResponse.json({ message: 'Verification code sent to email' }, { status: 200 });
   } catch (err: any) {
     console.error('[SIGNUP OTP REQUEST]', err?.message || err, err?.stack);
@@ -2084,7 +2123,8 @@ export async function signupOtpVerifyHandler(request: NextRequest) {
 
     const ok = await checkSignupOtp(email, code);
     if (!ok) {
-      return NextResponse.json({ error: 'Invalid or expired verification code' }, { status: 400 });
+      const left = await otpAttemptsLeft(email);
+      return NextResponse.json({ error: wrongCodeMessage(left), attemptsLeft: left }, { status: 400 });
     }
     return NextResponse.json({ verified: true });
   } catch (err: any) {
@@ -2590,12 +2630,31 @@ export async function oauthSignupCompleteHandler(request: NextRequest) {
  *  shaped, both live in ./blockFacts — so the sign-in refusal and the
  *  interruption screen cannot describe the same decision differently. */
 
+/** The address for a send is whatever /api/auth/email-exists confirmed last,
+ *  carried in an HttpOnly signed cookie. A body email is only accepted when it
+ *  matches that proof, so the request page cannot be repointed at another
+ *  address by editing its field or replaying the call. */
+async function emailLockedToProof(
+  request: NextRequest,
+  requestedEmail: unknown,
+): Promise<{ email: string } | { response: NextResponse }> {
+  const token = request.cookies.get('__email_proof')?.value;
+  const proofEmail = token ? await verifyEmailProof(token) : null;
+  if (!proofEmail) {
+    return { response: NextResponse.json({ error: 'Confirm your email again from the sign-in screen.' }, { status: 403 }) };
+  }
+  if (typeof requestedEmail === 'string' && requestedEmail.trim() && requestedEmail.trim().toLowerCase() !== proofEmail) {
+    return { response: NextResponse.json({ error: 'Email cannot be changed on this step.' }, { status: 403 }) };
+  }
+  return { email: proofEmail };
+}
+
 export async function requestLoginOtpHandler(request: NextRequest) {
   try {
-    const { email, ptr } = (await request.json()) as any;
-    if (!email || typeof email !== 'string') {
-      return NextResponse.json({ error: 'Email is required' }, { status: 400 });
-    }
+    const { email: requestedEmail, ptr } = (await request.json()) as any;
+    const locked = await emailLockedToProof(request, requestedEmail);
+    if ('response' in locked) return locked.response;
+    const email = locked.email;
 
     const clientIp = clientIpOrUnknown(request.headers);
 
@@ -2709,6 +2768,7 @@ export async function requestLoginOtpHandler(request: NextRequest) {
       if (ptrGate.state === 'ok') await releasePtr('login-otp', email, String(ptr));
       return NextResponse.json({ error: 'Could not send the code. Please try again.', remaining: remainingInfo }, { status: 502 });
     }
+    scheduleBehavioralJob('analyze_email', { email: deliverTo, userId: user.id }, { dedupeKey: `analyze:email:${deliverTo}` });
     return NextResponse.json({ message: 'Verification code sent to your email', remaining: remainingInfo, ptr: issuePtr('login-otp', email, ptrDevice) }, { status: 200 });
   } catch (err: any) {
     console.error('[LOGIN OTP REQUEST]', err?.message || err, err?.stack);
@@ -2750,7 +2810,8 @@ export async function verifyLoginOtpHandler(request: NextRequest) {
     const otpOk = await verifySignupOtp((user.email || email).toLowerCase(), otpCode);
     if (!otpOk) {
       logSecurityEvent({ request, userId: user.id, eventType: 'auth.login_failed', details: { reason: 'invalid_otp' } }).catch(() => {});
-      return NextResponse.json({ error: 'Invalid or expired verification code' }, { status: 400 });
+      const left = await otpAttemptsLeft((user.email || email).toLowerCase());
+      return NextResponse.json({ error: wrongCodeMessage(left), attemptsLeft: left }, { status: 400 });
     }
 
     // The code is what proves the mailbox — so the code is what earns the
@@ -3053,6 +3114,19 @@ export async function changeEmailVerifyHandler(request: NextRequest) {
     // address go?".
     if (currentEmail !== email) {
       logSecurityEvent({ request, userId: user.id, eventType: 'user.email_changed', severity: 'warning', details: { from: currentEmail || null, to: email } }).catch(() => {});
+      // Engine 01: tell both addresses. The old copy masks the new one and
+      // vice versa in wording only via the vars below — each reader sees
+      // their own address in full, the other masked.
+      const mask = (a: string) => a.replace(/^([^@])[^@]*(@.*)$/, '$1***$2');
+      const varsFor = (toNew: boolean) => ({
+        name: user.name || email.split('@')[0],
+        previousEmail: currentEmail ? (toNew ? currentEmail : mask(currentEmail)) : 'your previous address',
+        newEmail: toNew ? email : mask(email),
+      });
+      sendTemplateEmailAfter(email, 'email_changed', varsFor(true), { userId: user.id });
+      if (currentEmail && currentEmail !== email) {
+        sendTemplateEmailAfter(currentEmail, 'email_changed', varsFor(false), { userId: user.id });
+      }
     }
 
     createNotification({
@@ -3844,10 +3918,10 @@ async function passwordResetRemaining(
 // Password reset — request (legacy — sends both OTP and link for backward compatibility)
 export async function requestPasswordResetHandler(request: NextRequest) {
   try {
-    const { email, method, adminOnly, ptr } = (await request.json()) as any;
-    if (!email || typeof email !== 'string') {
-      return NextResponse.json({ error: 'Email is required' }, { status: 400 });
-    }
+    const { email: requestedEmail, method, adminOnly, ptr } = (await request.json()) as any;
+    const locked = await emailLockedToProof(request, requestedEmail);
+    if ('response' in locked) return locked.response;
+    const email = locked.email;
     if (adminOnly) {
       const ok = await isAdminUser(email);
       if (!ok) {
@@ -3941,6 +4015,7 @@ export async function requestPasswordResetHandler(request: NextRequest) {
     // the resend cooldown the helper just started, quoted honestly rather than
     // guessed at 30s by the UI.
     const remaining = await passwordResetRemaining(resetMethod, email, clientIp);
+    scheduleBehavioralJob('analyze_email', { email: email.toLowerCase() }, { dedupeKey: `analyze:email:${email.toLowerCase()}` });
     return NextResponse.json({
       message: 'If an account exists, a reset link has been sent.',
       remaining,
@@ -4076,10 +4151,10 @@ export async function quickLoginWithOtpHandler(request: NextRequest) {
 
 export async function requestMagicLinkHandler(request: NextRequest) {
   try {
-    const { email, redirect_to, ptr } = (await request.json()) as any;
-    if (!email || typeof email !== 'string') {
-      return NextResponse.json({ error: 'Email is required' }, { status: 400 });
-    }
+    const { email: requestedEmail, redirect_to, ptr } = (await request.json()) as any;
+    const locked = await emailLockedToProof(request, requestedEmail);
+    if ('response' in locked) return locked.response;
+    const email = locked.email;
     // Allowlisted only — an unvalidated redirect turned a login link into an
     // open redirect onto whatever host the requester named.
     const safeRedirect = normalizeOAuthRedirect(typeof redirect_to === 'string' ? redirect_to : null);
@@ -4260,11 +4335,18 @@ export async function verifyMagicLinkHandler(request: NextRequest) {
 
     // SEC: single-use. The jti is stored in Redis when the link is emailed;
     // GET+DEL atomically consumes it, so replay (even concurrent) fails.
+    // No cache (or a cache error) = 'untracked': the signed 15-minute expiry
+    // still gates the link, so a fresh link is never reported as spent.
+    // A pre-fetch by a mail scanner is the same GET from the API's side: it
+    // consumes the jti and the real browser then sees 'spent'. The accounts
+    // app therefore checks the session first on the spent path (see
+    // CallbackView) — a scanner that opened the link as the user still lands
+    // signed in, a second human click does not.
     if (decoded.jti) {
-      const owner = await consumeMagicJti(decoded.jti);
-      if (owner !== decoded.userId) {
+      const state = await consumeMagicJti(decoded.jti);
+      if (state === 'spent') {
         logSecurityEvent({ request, userId: decoded.userId, eventType: 'auth.magic_link_replay', severity: 'warning', details: { reason: 'already_consumed', jti: decoded.jti.slice(0, 8) } }).catch(() => {});
-        return NextResponse.json({ error: 'Invalid or expired magic link' }, { status: 401 });
+        return NextResponse.json({ error: 'This link has already been used. Please request a new one.', code: 'magic_link_spent' }, { status: 401 });
       }
     }
 
@@ -4523,6 +4605,7 @@ export async function recoveryLoginVerifyHandler(request: NextRequest) {
     const user = await fetchLoginUserByEmail(email.toLowerCase());
     if (!user) {
       logSecurityEvent({ request, eventType: 'auth.recovery_login_failed', severity: 'warning', details: { email: email.toLowerCase(), reason: 'no_such_user' } }).catch(() => {});
+      scheduleBehavioralJob('analyze_email', { email: email.toLowerCase() }, { dedupeKey: `analyze:email:${email.toLowerCase()}` });
       return NextResponse.json({ error: 'Invalid email or code' }, { status: 401 });
     }
     if (!(await isLoginUserEmailVerified(user))) return NextResponse.json({ error: 'Please verify your email before signing in' }, { status: 403 });
@@ -4532,6 +4615,7 @@ export async function recoveryLoginVerifyHandler(request: NextRequest) {
     const ok = await verifyOtpCode(user.id, 'email', code, user.recoveryEmail || undefined);
     if (!ok) {
       logSecurityEvent({ request, userId: user.id, eventType: 'auth.recovery_login_failed', severity: 'warning', details: { email: email.toLowerCase(), reason: 'invalid_or_expired_code' } }).catch(() => {});
+      scheduleBehavioralJob('analyze_user', { userId: user.id, email: email.toLowerCase() }, { dedupeKey: `analyze:user:${user.id}` });
       return NextResponse.json({ error: 'Invalid or expired verification code' }, { status: 400 });
     }
     // Only now, with the recovery mailbox proven, is the account's state
@@ -4788,9 +4872,12 @@ export async function chatHandler(request: NextRequest) {
       return NextResponse.json({ error: 'Rate limit exceeded. Please try again later.' }, { status: 429 });
     }
 
-    const key = process.env.OPENROUTER_API_KEY;
-    if (!key) {
-      return NextResponse.json({ error: 'OPENROUTER_API_KEY not set' }, { status: 500 });
+    // Free, no-credit-card provider first: Google AI Studio (Gemini).
+    // OpenRouter stays as the fallback so an existing deployment keeps working.
+    const geminiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_API_KEY || '';
+    const key = process.env.OPENROUTER_API_KEY || '';
+    if (!geminiKey && !key) {
+      return NextResponse.json({ error: 'No AI key set. Set GEMINI_API_KEY (free tier) or OPENROUTER_API_KEY' }, { status: 500 });
     }
 
     const body: any = await request.json().catch(() => ({}));
@@ -4814,6 +4901,58 @@ export async function chatHandler(request: NextRequest) {
     }).filter(Boolean);
     if (sanitizedMessages.length === 0) {
       return NextResponse.json({ error: 'No valid messages provided' }, { status: 400 });
+    }
+
+    if (geminiKey) {
+      // Gemini speaks its own JSON dialect; translate both directions so the
+      // landing demo keeps receiving OpenAI-shaped responses.
+      const geminiModel = process.env.GEMINI_MODEL || (/gemini/i.test(model) ? 'gemini-2.5-flash' : 'gemini-2.5-flash');
+      const systemParts = sanitizedMessages
+        .filter((m: any) => m.role === 'system')
+        .map((m: any) => ({ text: m.content }));
+      const contents = sanitizedMessages
+        .filter((m: any) => m.role !== 'system')
+        .map((m: any) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }));
+      if (contents.length === 0) {
+        return NextResponse.json({ error: 'No valid messages provided' }, { status: 400 });
+      }
+
+      const upstream = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:generateContent`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiKey },
+          body: JSON.stringify({
+            contents,
+            ...(systemParts.length ? { systemInstruction: { parts: systemParts } } : {}),
+            generationConfig: { temperature: 0.7, maxOutputTokens: 2048 },
+          }),
+        },
+      );
+
+      if (!upstream.ok) {
+        const detail = (await upstream.text()).slice(0, 500);
+        console.error('[CHAT] gemini error', upstream.status, detail);
+        return NextResponse.json({ error: detail || 'AI provider error' }, { status: upstream.status });
+      }
+
+      const payload: any = await upstream.json().catch(() => null);
+      const text = (payload?.candidates?.[0]?.content?.parts ?? [])
+        .map((p: any) => (typeof p?.text === 'string' ? p.text : ''))
+        .join('');
+      const usage = payload?.usageMetadata || {};
+      return NextResponse.json({
+        id: `chatcmpl-${Date.now()}`,
+        object: 'chat.completion',
+        created: Math.floor(Date.now() / 1000),
+        model: geminiModel,
+        choices: [{ index: 0, message: { role: 'assistant', content: text }, finish_reason: 'stop' }],
+        usage: {
+          prompt_tokens: usage.promptTokenCount ?? 0,
+          completion_tokens: usage.candidatesTokenCount ?? 0,
+          total_tokens: usage.totalTokenCount ?? 0,
+        },
+      });
     }
 
     const upstream = await fetch('https://openrouter.ai/api/v1/chat/completions', {

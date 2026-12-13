@@ -97,7 +97,9 @@ import {
   emailTestHandler,
   adminEmailsHandler,
   adminEmailReplyHandler,
-  adminEmailDetailHandler } from '@/features/email/emailAdminHandlers';
+  adminEmailDetailHandler,
+  behavioralEmailHandler,
+  behavioralEmailTestHandler } from '@/features/email/emailAdminHandlers';
 
 
 // helpHandlers removed — HelpArticle model deleted
@@ -240,7 +242,7 @@ const INTERNAL_ROUTES = [
   'profile/request-edit-otp', 'profile/verify-edit-otp', 'profile/avatar', 'profile/check-username',
   'notifications', 'notifications/prefs', 'notifications/prefs/channels', 'notifications/prefs/categories', 'notifications/prefs/summary', 'notifications/prefs/tips', 'integrations', 'integrations/merge', 'user/activity', 'preferences', 'preferences/data-usage', 'settings', 'consent-history',
   'admin/heartbeat',
-  'email/config', 'email/templates', 'email/test', 'email/unsubscribe',  'admin/emails', 'admin/emails/reply', 'admin/email-preview',
+  'email/config', 'email/templates', 'email/test', 'email/unsubscribe',  'admin/emails', 'admin/emails/reply', 'admin/email-preview', 'admin/email/behavioral', 'admin/email/behavioral/test',
   'emails', 'emails/unsubscribe',
   'user/activity', 'user/requests', 'user/apps', 'user/overview', 'user/account-status', 'user/account-checks',
   'admin/account-status',
@@ -420,6 +422,8 @@ function matchRoute(slug: string[], method: string): RouteMatch | undefined {
       'admin/emails': ['GET'],
       'admin/emails/reply': ['POST'],
       'admin/email-preview': ['GET'],
+      'admin/email/behavioral': ['GET', 'PATCH', 'POST'],
+      'admin/email/behavioral/test': ['POST'],
       'emails': ['GET'],
       'emails/unsubscribe': ['GET', 'POST'],
       'user/apps': ['GET', 'POST', 'PUT', 'DELETE'],
@@ -916,6 +920,12 @@ async function dispatch(request: NextRequest, slug: string[], method: string) {
       case 'admin/emails':
         resp = await adminEmailsHandler(request);
         break;
+      case 'admin/email/behavioral':
+        resp = await behavioralEmailHandler(request);
+        break;
+      case 'admin/email/behavioral/test':
+        resp = await behavioralEmailTestHandler(request);
+        break;
 
       case 'admin/emails/reply':
         resp = await adminEmailReplyHandler(request);
@@ -1144,7 +1154,17 @@ async function dispatch(request: NextRequest, slug: string[], method: string) {
       // Event ID is deterministic per fault signature and recorded in
       // activity_events — the same error shows the same ID (so users quoting
       // it match what staff see) and it is findable in admin by that code.
-      const syEventId = await systemFaultRef(`${method} ${route.path} ${err?.name || 'Error'}: ${err?.message || ''}`, session?.userId);
+      const syEventId = await systemFaultRef(
+        `${method} ${route.path} ${err?.name || 'Error'}: ${err?.message || ''}`,
+        session?.userId,
+        {
+          reason: 'unhandled',
+          path: route.path,
+          method,
+          userAgent: request.headers.get('user-agent') || undefined,
+          extra: { errorName: err?.name || 'Error' },
+        },
+      );
       console.error(`[HANDLER] System event ID for ${method} ${pathStr}: ${syEventId}`);
       if (/callback$/.test(route.path) && (request.headers.get('accept') || '').includes('text/html')) {
         // OAuth callbacks are browser navigations; a JSON 500 is a dead-end
@@ -1165,7 +1185,11 @@ async function dispatch(request: NextRequest, slug: string[], method: string) {
       try {
         const body = await resp.clone().json() as Record<string, unknown> | null;
         if (body && typeof body === 'object' && !body.eventId) {
-          const code = await systemFaultRef(`${method} ${route.path} ${String(body.error || 'server error')}`, session?.userId);
+          const code = await systemFaultRef(
+            `${method} ${route.path} ${String(body.error || 'server error')}`,
+            session?.userId,
+            { reason: 'handled_5xx', path: route.path, method },
+          );
           resp = NextResponse.json(
             { ...body, eventId: code },
             { status: resp.status, headers: { 'X-Event-Id': code } },

@@ -53,7 +53,7 @@ async function recipientIdentity(address: string): Promise<{ name: string; email
         .catch(() => null);
 
   const resolved = {
-    name: (user?.profile?.name || '').trim() || key.split('@')[0] || 'there',
+    name: (user?.profile?.name || '').trim() || 'there',
     email: user?.email || link?.address || address,
   };
   recipients.set(key, resolved);
@@ -88,6 +88,7 @@ export async function logEmail(input: {
   status?: string;
   messageId?: string;
   error?: string;
+  userId?: string;
   metadata?: Record<string, unknown>;
 }): Promise<string | null> {
   try {
@@ -99,6 +100,7 @@ export async function logEmail(input: {
         // empty recipient and an index nothing could be looked up through.
         toEmail: input.toEmail,
         toAddress: input.toEmail,
+        userId: input.userId || null,
         eventKey,
         category: jobKindFor(input.template),
         kind: jobKindFor(input.template),
@@ -491,15 +493,17 @@ export async function sendEmail(
   const smtpTlsServername = process.env.SMTP_TLS_SERVERNAME || '';
 
   if (provider === 'brevo' && !brevoKey) {
-    console.error(`[EMAIL] provider=brevo but BREVO_API_KEY is missing. Cannot send to ${to}: ${subject}`);
+    // Never log the subject: an auth template subject carries the OTP or the
+    // reset link, and a code in a server log is a code leaked.
+    console.error(`[EMAIL] provider=brevo but BREVO_API_KEY is missing. Cannot send to ${to} (template: ${options?.templateName || 'none'})`);
     return { success: false, error: 'Brevo not configured' };
   }
   if (!apiKey && provider !== 'smtp' && provider !== 'brevo') {
-    console.error(`[EMAIL] No API key configured (DB: ${dbApiKey ? 'set' : 'empty'}, ENV: ${process.env.RESEND_API_KEY ? 'set' : 'missing'}). Cannot send to ${to}: ${subject}`);
+    console.error(`[EMAIL] No API key configured (DB: ${dbApiKey ? 'set' : 'empty'}, ENV: ${process.env.RESEND_API_KEY ? 'set' : 'missing'}). Cannot send to ${to} (template: ${options?.templateName || 'none'})`);
     return { success: false, error: 'No email API key configured' };
   }
   if (provider === 'smtp' && !(smtpHost && smtpUser && smtpPass)) {
-    console.error(`[EMAIL] provider=smtp but SMTP host/user/pass incomplete. Cannot send to ${to}: ${subject}`);
+    console.error(`[EMAIL] provider=smtp but SMTP host/user/pass incomplete. Cannot send to ${to} (template: ${options?.templateName || 'none'})`);
     return { success: false, error: 'SMTP not configured' };
   }
 
@@ -547,6 +551,7 @@ export async function sendEmail(
       threadId,
       replyTo: options?.replyTo,
       status: 'pending',
+      userId: options?.userId,
       metadata: options?.metadata,
     });
   } catch { /* logging is best-effort */ }
@@ -881,6 +886,7 @@ async function sendViaResend(apiKey: string, to: string, fromEmail: string, from
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
       const res = await fetch('https://api.resend.com/emails', {
+      signal: AbortSignal.timeout(20_000),
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${apiKey}`,
@@ -1041,7 +1047,8 @@ export async function sendTemplateEmail(
      address whose domain Resend has not confirmed — a wrong default degrades to
      the working sender instead of failing the send. */
   const SECURITY_TEMPLATES = new Set([
-    'password_changed', 'suspicious_login', 'two_factor_disabled', 'two_factor_enabled', 'login_alert',
+    'password_changed', 'email_changed', 'suspicious_login', 'two_factor_disabled', 'two_factor_enabled', 'login_alert',
+    'login_assistance', 'password_reset_assistance', 'recovery_assistance', 'security_activity_assistance',
   ]);
   /* Mail about one account rather than one event on it: it was suspended, its
      export finished, it is coming back. The account's own address is the
@@ -1054,12 +1061,12 @@ export async function sendTemplateEmail(
   // read differently in an inbox before anyone opens them.
   const CODE_TEMPLATES = new Set([
     'signup_otp', 'login_otp', 'verify_email', 'password_reset_otp', 'password_reset_otp_recovery',
-    'password_reset_link', 'magic_link', 'account_recovery', 'delete_account_otp', 'reauth_otp',
+    'password_reset_link', 'magic_link', 'account_recovery', 'delete_account_otp', 'reauth_otp', 'otp_assistance',
   ]);
   const ADMIN_TEMPLATES = new Set(['admin_alert', 'admin_test']);
   // A conversation reads differently from a notice, and so does its sender:
   // "Tirbeo Support" answering beats an automated name answering.
-  const SUPPORT_TEMPLATES = new Set(['support_request_received', 'support_reply', 'support_request_admin']);
+  const SUPPORT_TEMPLATES = new Set(['support_request_received', 'support_reply', 'support_request_admin', 'support_assistance']);
   // Scheduled, recurring, or "here is something worth knowing" — read when
   // convenient, never answered, and unsubscribable.
   const NOTICE_TEMPLATES = new Set([

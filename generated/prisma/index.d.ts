@@ -216,6 +216,24 @@ export type EmailTemplate = $Result.DefaultSelection<Prisma.$EmailTemplatePayloa
  */
 export type email_jobs = $Result.DefaultSelection<Prisma.$email_jobsPayload>
 /**
+ * Model BehavioralJob
+ * *
+ *  * Engine 02 work queue (features/email/behavioral-worker.ts). One row per
+ *  * unit of background analysis/send work, claimed under a lease so any
+ *  * number of workers (in-process timer, cron trigger, standalone process)
+ *  * can run side by side. `dedupeKey` is unique only while work is active:
+ *  * completion clears it, so the same analysis can be queued again later.
+ */
+export type BehavioralJob = $Result.DefaultSelection<Prisma.$BehavioralJobPayload>
+/**
+ * Model BehavioralIssue
+ * *
+ *  * One row per (address, rule) behavioral problem. Opened on detection,
+ *  * notified on first send, resolved when the underlying issue clears —
+ *  * so an alert is one-time per issue and reopens cleanly if it recurs.
+ */
+export type BehavioralIssue = $Result.DefaultSelection<Prisma.$BehavioralIssuePayload>
+/**
  * Model email_deliveries
  * 
  */
@@ -716,6 +734,26 @@ export class PrismaClient<
     * ```
     */
   get email_jobs(): Prisma.email_jobsDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.behavioralJob`: Exposes CRUD operations for the **BehavioralJob** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more BehavioralJobs
+    * const behavioralJobs = await prisma.behavioralJob.findMany()
+    * ```
+    */
+  get behavioralJob(): Prisma.BehavioralJobDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.behavioralIssue`: Exposes CRUD operations for the **BehavioralIssue** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more BehavioralIssues
+    * const behavioralIssues = await prisma.behavioralIssue.findMany()
+    * ```
+    */
+  get behavioralIssue(): Prisma.BehavioralIssueDelegate<ExtArgs, ClientOptions>;
 
   /**
    * `prisma.email_deliveries`: Exposes CRUD operations for the **email_deliveries** model.
@@ -1299,6 +1337,8 @@ export namespace Prisma {
     UserLogin: 'UserLogin',
     EmailTemplate: 'EmailTemplate',
     email_jobs: 'email_jobs',
+    BehavioralJob: 'BehavioralJob',
+    BehavioralIssue: 'BehavioralIssue',
     email_deliveries: 'email_deliveries',
     AppConfig: 'AppConfig',
     Blocklist: 'Blocklist',
@@ -1325,7 +1365,7 @@ export namespace Prisma {
       omit: GlobalOmitOptions
     }
     meta: {
-      modelProps: "user" | "staffRole" | "userGroup" | "groupMember" | "orgUnit" | "apiKey" | "userProfile" | "userPreferences" | "userEmail" | "userPhone" | "userSecurity" | "passkey" | "userSession" | "userDevice" | "otp" | "userStatusEvent" | "userDeletionRequest" | "userDeactivation" | "userRestriction" | "userAppeal" | "activityEvent" | "dataExportRequest" | "notification" | "userLogin" | "emailTemplate" | "email_jobs" | "email_deliveries" | "appConfig" | "blocklist" | "verificationLimit" | "rateLimitWindow" | "refreshTokenSpent" | "securityEvent" | "userTipLog" | "pushSubscription" | "tirbeoIdentity" | "emailConfig"
+      modelProps: "user" | "staffRole" | "userGroup" | "groupMember" | "orgUnit" | "apiKey" | "userProfile" | "userPreferences" | "userEmail" | "userPhone" | "userSecurity" | "passkey" | "userSession" | "userDevice" | "otp" | "userStatusEvent" | "userDeletionRequest" | "userDeactivation" | "userRestriction" | "userAppeal" | "activityEvent" | "dataExportRequest" | "notification" | "userLogin" | "emailTemplate" | "email_jobs" | "behavioralJob" | "behavioralIssue" | "email_deliveries" | "appConfig" | "blocklist" | "verificationLimit" | "rateLimitWindow" | "refreshTokenSpent" | "securityEvent" | "userTipLog" | "pushSubscription" | "tirbeoIdentity" | "emailConfig"
       txIsolationLevel: Prisma.TransactionIsolationLevel
     }
     model: {
@@ -3253,6 +3293,154 @@ export namespace Prisma {
           }
         }
       }
+      BehavioralJob: {
+        payload: Prisma.$BehavioralJobPayload<ExtArgs>
+        fields: Prisma.BehavioralJobFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.BehavioralJobFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$BehavioralJobPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.BehavioralJobFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$BehavioralJobPayload>
+          }
+          findFirst: {
+            args: Prisma.BehavioralJobFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$BehavioralJobPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.BehavioralJobFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$BehavioralJobPayload>
+          }
+          findMany: {
+            args: Prisma.BehavioralJobFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$BehavioralJobPayload>[]
+          }
+          create: {
+            args: Prisma.BehavioralJobCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$BehavioralJobPayload>
+          }
+          createMany: {
+            args: Prisma.BehavioralJobCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.BehavioralJobCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$BehavioralJobPayload>[]
+          }
+          delete: {
+            args: Prisma.BehavioralJobDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$BehavioralJobPayload>
+          }
+          update: {
+            args: Prisma.BehavioralJobUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$BehavioralJobPayload>
+          }
+          deleteMany: {
+            args: Prisma.BehavioralJobDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.BehavioralJobUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.BehavioralJobUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$BehavioralJobPayload>[]
+          }
+          upsert: {
+            args: Prisma.BehavioralJobUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$BehavioralJobPayload>
+          }
+          aggregate: {
+            args: Prisma.BehavioralJobAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateBehavioralJob>
+          }
+          groupBy: {
+            args: Prisma.BehavioralJobGroupByArgs<ExtArgs>
+            result: $Utils.Optional<BehavioralJobGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.BehavioralJobCountArgs<ExtArgs>
+            result: $Utils.Optional<BehavioralJobCountAggregateOutputType> | number
+          }
+        }
+      }
+      BehavioralIssue: {
+        payload: Prisma.$BehavioralIssuePayload<ExtArgs>
+        fields: Prisma.BehavioralIssueFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.BehavioralIssueFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$BehavioralIssuePayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.BehavioralIssueFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$BehavioralIssuePayload>
+          }
+          findFirst: {
+            args: Prisma.BehavioralIssueFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$BehavioralIssuePayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.BehavioralIssueFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$BehavioralIssuePayload>
+          }
+          findMany: {
+            args: Prisma.BehavioralIssueFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$BehavioralIssuePayload>[]
+          }
+          create: {
+            args: Prisma.BehavioralIssueCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$BehavioralIssuePayload>
+          }
+          createMany: {
+            args: Prisma.BehavioralIssueCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.BehavioralIssueCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$BehavioralIssuePayload>[]
+          }
+          delete: {
+            args: Prisma.BehavioralIssueDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$BehavioralIssuePayload>
+          }
+          update: {
+            args: Prisma.BehavioralIssueUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$BehavioralIssuePayload>
+          }
+          deleteMany: {
+            args: Prisma.BehavioralIssueDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.BehavioralIssueUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.BehavioralIssueUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$BehavioralIssuePayload>[]
+          }
+          upsert: {
+            args: Prisma.BehavioralIssueUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$BehavioralIssuePayload>
+          }
+          aggregate: {
+            args: Prisma.BehavioralIssueAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateBehavioralIssue>
+          }
+          groupBy: {
+            args: Prisma.BehavioralIssueGroupByArgs<ExtArgs>
+            result: $Utils.Optional<BehavioralIssueGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.BehavioralIssueCountArgs<ExtArgs>
+            result: $Utils.Optional<BehavioralIssueCountAggregateOutputType> | number
+          }
+        }
+      }
       email_deliveries: {
         payload: Prisma.$email_deliveriesPayload<ExtArgs>
         fields: Prisma.email_deliveriesFieldRefs
@@ -4216,6 +4404,8 @@ export namespace Prisma {
     userLogin?: UserLoginOmit
     emailTemplate?: EmailTemplateOmit
     email_jobs?: email_jobsOmit
+    behavioralJob?: BehavioralJobOmit
+    behavioralIssue?: BehavioralIssueOmit
     email_deliveries?: email_deliveriesOmit
     appConfig?: AppConfigOmit
     blocklist?: BlocklistOmit
@@ -4319,6 +4509,7 @@ export namespace Prisma {
     notifications: number
     logins: number
     emailJobs: number
+    behavioralIssues: number
     otps: number
     blockedRecords: number
     securityEvents: number
@@ -4347,6 +4538,7 @@ export namespace Prisma {
     notifications?: boolean | UserCountOutputTypeCountNotificationsArgs
     logins?: boolean | UserCountOutputTypeCountLoginsArgs
     emailJobs?: boolean | UserCountOutputTypeCountEmailJobsArgs
+    behavioralIssues?: boolean | UserCountOutputTypeCountBehavioralIssuesArgs
     otps?: boolean | UserCountOutputTypeCountOtpsArgs
     blockedRecords?: boolean | UserCountOutputTypeCountBlockedRecordsArgs
     securityEvents?: boolean | UserCountOutputTypeCountSecurityEventsArgs
@@ -4455,6 +4647,13 @@ export namespace Prisma {
    */
   export type UserCountOutputTypeCountEmailJobsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     where?: email_jobsWhereInput
+  }
+
+  /**
+   * UserCountOutputType without action
+   */
+  export type UserCountOutputTypeCountBehavioralIssuesArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: BehavioralIssueWhereInput
   }
 
   /**
@@ -4903,6 +5102,7 @@ export namespace Prisma {
     notifications?: boolean | User$notificationsArgs<ExtArgs>
     logins?: boolean | User$loginsArgs<ExtArgs>
     emailJobs?: boolean | User$emailJobsArgs<ExtArgs>
+    behavioralIssues?: boolean | User$behavioralIssuesArgs<ExtArgs>
     otps?: boolean | User$otpsArgs<ExtArgs>
     blockedRecords?: boolean | User$blockedRecordsArgs<ExtArgs>
     securityEvents?: boolean | User$securityEventsArgs<ExtArgs>
@@ -4985,6 +5185,7 @@ export namespace Prisma {
     notifications?: boolean | User$notificationsArgs<ExtArgs>
     logins?: boolean | User$loginsArgs<ExtArgs>
     emailJobs?: boolean | User$emailJobsArgs<ExtArgs>
+    behavioralIssues?: boolean | User$behavioralIssuesArgs<ExtArgs>
     otps?: boolean | User$otpsArgs<ExtArgs>
     blockedRecords?: boolean | User$blockedRecordsArgs<ExtArgs>
     securityEvents?: boolean | User$securityEventsArgs<ExtArgs>
@@ -5030,6 +5231,7 @@ export namespace Prisma {
       notifications: Prisma.$NotificationPayload<ExtArgs>[]
       logins: Prisma.$UserLoginPayload<ExtArgs>[]
       emailJobs: Prisma.$email_jobsPayload<ExtArgs>[]
+      behavioralIssues: Prisma.$BehavioralIssuePayload<ExtArgs>[]
       otps: Prisma.$OtpPayload<ExtArgs>[]
       blockedRecords: Prisma.$BlocklistPayload<ExtArgs>[]
       securityEvents: Prisma.$SecurityEventPayload<ExtArgs>[]
@@ -5474,6 +5676,7 @@ export namespace Prisma {
     notifications<T extends User$notificationsArgs<ExtArgs> = {}>(args?: Subset<T, User$notificationsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$NotificationPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     logins<T extends User$loginsArgs<ExtArgs> = {}>(args?: Subset<T, User$loginsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$UserLoginPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     emailJobs<T extends User$emailJobsArgs<ExtArgs> = {}>(args?: Subset<T, User$emailJobsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$email_jobsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    behavioralIssues<T extends User$behavioralIssuesArgs<ExtArgs> = {}>(args?: Subset<T, User$behavioralIssuesArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$BehavioralIssuePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     otps<T extends User$otpsArgs<ExtArgs> = {}>(args?: Subset<T, User$otpsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$OtpPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     blockedRecords<T extends User$blockedRecordsArgs<ExtArgs> = {}>(args?: Subset<T, User$blockedRecordsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$BlocklistPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     securityEvents<T extends User$securityEventsArgs<ExtArgs> = {}>(args?: Subset<T, User$securityEventsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$SecurityEventPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
@@ -6329,6 +6532,30 @@ export namespace Prisma {
     take?: number
     skip?: number
     distinct?: Email_jobsScalarFieldEnum | Email_jobsScalarFieldEnum[]
+  }
+
+  /**
+   * User.behavioralIssues
+   */
+  export type User$behavioralIssuesArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the BehavioralIssue
+     */
+    select?: BehavioralIssueSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the BehavioralIssue
+     */
+    omit?: BehavioralIssueOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: BehavioralIssueInclude<ExtArgs> | null
+    where?: BehavioralIssueWhereInput
+    orderBy?: BehavioralIssueOrderByWithRelationInput | BehavioralIssueOrderByWithRelationInput[]
+    cursor?: BehavioralIssueWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: BehavioralIssueScalarFieldEnum | BehavioralIssueScalarFieldEnum[]
   }
 
   /**
@@ -35096,6 +35323,2386 @@ export namespace Prisma {
 
 
   /**
+   * Model BehavioralJob
+   */
+
+  export type AggregateBehavioralJob = {
+    _count: BehavioralJobCountAggregateOutputType | null
+    _avg: BehavioralJobAvgAggregateOutputType | null
+    _sum: BehavioralJobSumAggregateOutputType | null
+    _min: BehavioralJobMinAggregateOutputType | null
+    _max: BehavioralJobMaxAggregateOutputType | null
+  }
+
+  export type BehavioralJobAvgAggregateOutputType = {
+    attempts: number | null
+    maxAttempts: number | null
+  }
+
+  export type BehavioralJobSumAggregateOutputType = {
+    attempts: number | null
+    maxAttempts: number | null
+  }
+
+  export type BehavioralJobMinAggregateOutputType = {
+    id: string | null
+    kind: string | null
+    dedupeKey: string | null
+    status: string | null
+    attempts: number | null
+    maxAttempts: number | null
+    availableAt: Date | null
+    lockedBy: string | null
+    lockedAt: Date | null
+    lastError: string | null
+    processedAt: Date | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type BehavioralJobMaxAggregateOutputType = {
+    id: string | null
+    kind: string | null
+    dedupeKey: string | null
+    status: string | null
+    attempts: number | null
+    maxAttempts: number | null
+    availableAt: Date | null
+    lockedBy: string | null
+    lockedAt: Date | null
+    lastError: string | null
+    processedAt: Date | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type BehavioralJobCountAggregateOutputType = {
+    id: number
+    kind: number
+    dedupeKey: number
+    payload: number
+    status: number
+    attempts: number
+    maxAttempts: number
+    availableAt: number
+    lockedBy: number
+    lockedAt: number
+    lastError: number
+    processedAt: number
+    createdAt: number
+    updatedAt: number
+    _all: number
+  }
+
+
+  export type BehavioralJobAvgAggregateInputType = {
+    attempts?: true
+    maxAttempts?: true
+  }
+
+  export type BehavioralJobSumAggregateInputType = {
+    attempts?: true
+    maxAttempts?: true
+  }
+
+  export type BehavioralJobMinAggregateInputType = {
+    id?: true
+    kind?: true
+    dedupeKey?: true
+    status?: true
+    attempts?: true
+    maxAttempts?: true
+    availableAt?: true
+    lockedBy?: true
+    lockedAt?: true
+    lastError?: true
+    processedAt?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type BehavioralJobMaxAggregateInputType = {
+    id?: true
+    kind?: true
+    dedupeKey?: true
+    status?: true
+    attempts?: true
+    maxAttempts?: true
+    availableAt?: true
+    lockedBy?: true
+    lockedAt?: true
+    lastError?: true
+    processedAt?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type BehavioralJobCountAggregateInputType = {
+    id?: true
+    kind?: true
+    dedupeKey?: true
+    payload?: true
+    status?: true
+    attempts?: true
+    maxAttempts?: true
+    availableAt?: true
+    lockedBy?: true
+    lockedAt?: true
+    lastError?: true
+    processedAt?: true
+    createdAt?: true
+    updatedAt?: true
+    _all?: true
+  }
+
+  export type BehavioralJobAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which BehavioralJob to aggregate.
+     */
+    where?: BehavioralJobWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of BehavioralJobs to fetch.
+     */
+    orderBy?: BehavioralJobOrderByWithRelationInput | BehavioralJobOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: BehavioralJobWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` BehavioralJobs from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` BehavioralJobs.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned BehavioralJobs
+    **/
+    _count?: true | BehavioralJobCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to average
+    **/
+    _avg?: BehavioralJobAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: BehavioralJobSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: BehavioralJobMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: BehavioralJobMaxAggregateInputType
+  }
+
+  export type GetBehavioralJobAggregateType<T extends BehavioralJobAggregateArgs> = {
+        [P in keyof T & keyof AggregateBehavioralJob]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateBehavioralJob[P]>
+      : GetScalarType<T[P], AggregateBehavioralJob[P]>
+  }
+
+
+
+
+  export type BehavioralJobGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: BehavioralJobWhereInput
+    orderBy?: BehavioralJobOrderByWithAggregationInput | BehavioralJobOrderByWithAggregationInput[]
+    by: BehavioralJobScalarFieldEnum[] | BehavioralJobScalarFieldEnum
+    having?: BehavioralJobScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: BehavioralJobCountAggregateInputType | true
+    _avg?: BehavioralJobAvgAggregateInputType
+    _sum?: BehavioralJobSumAggregateInputType
+    _min?: BehavioralJobMinAggregateInputType
+    _max?: BehavioralJobMaxAggregateInputType
+  }
+
+  export type BehavioralJobGroupByOutputType = {
+    id: string
+    kind: string
+    dedupeKey: string | null
+    payload: JsonValue
+    status: string
+    attempts: number
+    maxAttempts: number
+    availableAt: Date
+    lockedBy: string | null
+    lockedAt: Date | null
+    lastError: string | null
+    processedAt: Date | null
+    createdAt: Date
+    updatedAt: Date
+    _count: BehavioralJobCountAggregateOutputType | null
+    _avg: BehavioralJobAvgAggregateOutputType | null
+    _sum: BehavioralJobSumAggregateOutputType | null
+    _min: BehavioralJobMinAggregateOutputType | null
+    _max: BehavioralJobMaxAggregateOutputType | null
+  }
+
+  type GetBehavioralJobGroupByPayload<T extends BehavioralJobGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<BehavioralJobGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof BehavioralJobGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], BehavioralJobGroupByOutputType[P]>
+            : GetScalarType<T[P], BehavioralJobGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type BehavioralJobSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    kind?: boolean
+    dedupeKey?: boolean
+    payload?: boolean
+    status?: boolean
+    attempts?: boolean
+    maxAttempts?: boolean
+    availableAt?: boolean
+    lockedBy?: boolean
+    lockedAt?: boolean
+    lastError?: boolean
+    processedAt?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["behavioralJob"]>
+
+  export type BehavioralJobSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    kind?: boolean
+    dedupeKey?: boolean
+    payload?: boolean
+    status?: boolean
+    attempts?: boolean
+    maxAttempts?: boolean
+    availableAt?: boolean
+    lockedBy?: boolean
+    lockedAt?: boolean
+    lastError?: boolean
+    processedAt?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["behavioralJob"]>
+
+  export type BehavioralJobSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    kind?: boolean
+    dedupeKey?: boolean
+    payload?: boolean
+    status?: boolean
+    attempts?: boolean
+    maxAttempts?: boolean
+    availableAt?: boolean
+    lockedBy?: boolean
+    lockedAt?: boolean
+    lastError?: boolean
+    processedAt?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["behavioralJob"]>
+
+  export type BehavioralJobSelectScalar = {
+    id?: boolean
+    kind?: boolean
+    dedupeKey?: boolean
+    payload?: boolean
+    status?: boolean
+    attempts?: boolean
+    maxAttempts?: boolean
+    availableAt?: boolean
+    lockedBy?: boolean
+    lockedAt?: boolean
+    lastError?: boolean
+    processedAt?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }
+
+  export type BehavioralJobOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "kind" | "dedupeKey" | "payload" | "status" | "attempts" | "maxAttempts" | "availableAt" | "lockedBy" | "lockedAt" | "lastError" | "processedAt" | "createdAt" | "updatedAt", ExtArgs["result"]["behavioralJob"]>
+
+  export type $BehavioralJobPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "BehavioralJob"
+    objects: {}
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      kind: string
+      dedupeKey: string | null
+      payload: Prisma.JsonValue
+      status: string
+      attempts: number
+      maxAttempts: number
+      availableAt: Date
+      lockedBy: string | null
+      lockedAt: Date | null
+      lastError: string | null
+      processedAt: Date | null
+      createdAt: Date
+      updatedAt: Date
+    }, ExtArgs["result"]["behavioralJob"]>
+    composites: {}
+  }
+
+  type BehavioralJobGetPayload<S extends boolean | null | undefined | BehavioralJobDefaultArgs> = $Result.GetResult<Prisma.$BehavioralJobPayload, S>
+
+  type BehavioralJobCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<BehavioralJobFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: BehavioralJobCountAggregateInputType | true
+    }
+
+  export interface BehavioralJobDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['BehavioralJob'], meta: { name: 'BehavioralJob' } }
+    /**
+     * Find zero or one BehavioralJob that matches the filter.
+     * @param {BehavioralJobFindUniqueArgs} args - Arguments to find a BehavioralJob
+     * @example
+     * // Get one BehavioralJob
+     * const behavioralJob = await prisma.behavioralJob.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends BehavioralJobFindUniqueArgs>(args: SelectSubset<T, BehavioralJobFindUniqueArgs<ExtArgs>>): Prisma__BehavioralJobClient<$Result.GetResult<Prisma.$BehavioralJobPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one BehavioralJob that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {BehavioralJobFindUniqueOrThrowArgs} args - Arguments to find a BehavioralJob
+     * @example
+     * // Get one BehavioralJob
+     * const behavioralJob = await prisma.behavioralJob.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends BehavioralJobFindUniqueOrThrowArgs>(args: SelectSubset<T, BehavioralJobFindUniqueOrThrowArgs<ExtArgs>>): Prisma__BehavioralJobClient<$Result.GetResult<Prisma.$BehavioralJobPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first BehavioralJob that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {BehavioralJobFindFirstArgs} args - Arguments to find a BehavioralJob
+     * @example
+     * // Get one BehavioralJob
+     * const behavioralJob = await prisma.behavioralJob.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends BehavioralJobFindFirstArgs>(args?: SelectSubset<T, BehavioralJobFindFirstArgs<ExtArgs>>): Prisma__BehavioralJobClient<$Result.GetResult<Prisma.$BehavioralJobPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first BehavioralJob that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {BehavioralJobFindFirstOrThrowArgs} args - Arguments to find a BehavioralJob
+     * @example
+     * // Get one BehavioralJob
+     * const behavioralJob = await prisma.behavioralJob.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends BehavioralJobFindFirstOrThrowArgs>(args?: SelectSubset<T, BehavioralJobFindFirstOrThrowArgs<ExtArgs>>): Prisma__BehavioralJobClient<$Result.GetResult<Prisma.$BehavioralJobPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more BehavioralJobs that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {BehavioralJobFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all BehavioralJobs
+     * const behavioralJobs = await prisma.behavioralJob.findMany()
+     * 
+     * // Get first 10 BehavioralJobs
+     * const behavioralJobs = await prisma.behavioralJob.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const behavioralJobWithIdOnly = await prisma.behavioralJob.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends BehavioralJobFindManyArgs>(args?: SelectSubset<T, BehavioralJobFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$BehavioralJobPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a BehavioralJob.
+     * @param {BehavioralJobCreateArgs} args - Arguments to create a BehavioralJob.
+     * @example
+     * // Create one BehavioralJob
+     * const BehavioralJob = await prisma.behavioralJob.create({
+     *   data: {
+     *     // ... data to create a BehavioralJob
+     *   }
+     * })
+     * 
+     */
+    create<T extends BehavioralJobCreateArgs>(args: SelectSubset<T, BehavioralJobCreateArgs<ExtArgs>>): Prisma__BehavioralJobClient<$Result.GetResult<Prisma.$BehavioralJobPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many BehavioralJobs.
+     * @param {BehavioralJobCreateManyArgs} args - Arguments to create many BehavioralJobs.
+     * @example
+     * // Create many BehavioralJobs
+     * const behavioralJob = await prisma.behavioralJob.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends BehavioralJobCreateManyArgs>(args?: SelectSubset<T, BehavioralJobCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many BehavioralJobs and returns the data saved in the database.
+     * @param {BehavioralJobCreateManyAndReturnArgs} args - Arguments to create many BehavioralJobs.
+     * @example
+     * // Create many BehavioralJobs
+     * const behavioralJob = await prisma.behavioralJob.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many BehavioralJobs and only return the `id`
+     * const behavioralJobWithIdOnly = await prisma.behavioralJob.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends BehavioralJobCreateManyAndReturnArgs>(args?: SelectSubset<T, BehavioralJobCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$BehavioralJobPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a BehavioralJob.
+     * @param {BehavioralJobDeleteArgs} args - Arguments to delete one BehavioralJob.
+     * @example
+     * // Delete one BehavioralJob
+     * const BehavioralJob = await prisma.behavioralJob.delete({
+     *   where: {
+     *     // ... filter to delete one BehavioralJob
+     *   }
+     * })
+     * 
+     */
+    delete<T extends BehavioralJobDeleteArgs>(args: SelectSubset<T, BehavioralJobDeleteArgs<ExtArgs>>): Prisma__BehavioralJobClient<$Result.GetResult<Prisma.$BehavioralJobPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one BehavioralJob.
+     * @param {BehavioralJobUpdateArgs} args - Arguments to update one BehavioralJob.
+     * @example
+     * // Update one BehavioralJob
+     * const behavioralJob = await prisma.behavioralJob.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends BehavioralJobUpdateArgs>(args: SelectSubset<T, BehavioralJobUpdateArgs<ExtArgs>>): Prisma__BehavioralJobClient<$Result.GetResult<Prisma.$BehavioralJobPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more BehavioralJobs.
+     * @param {BehavioralJobDeleteManyArgs} args - Arguments to filter BehavioralJobs to delete.
+     * @example
+     * // Delete a few BehavioralJobs
+     * const { count } = await prisma.behavioralJob.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends BehavioralJobDeleteManyArgs>(args?: SelectSubset<T, BehavioralJobDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more BehavioralJobs.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {BehavioralJobUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many BehavioralJobs
+     * const behavioralJob = await prisma.behavioralJob.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends BehavioralJobUpdateManyArgs>(args: SelectSubset<T, BehavioralJobUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more BehavioralJobs and returns the data updated in the database.
+     * @param {BehavioralJobUpdateManyAndReturnArgs} args - Arguments to update many BehavioralJobs.
+     * @example
+     * // Update many BehavioralJobs
+     * const behavioralJob = await prisma.behavioralJob.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more BehavioralJobs and only return the `id`
+     * const behavioralJobWithIdOnly = await prisma.behavioralJob.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends BehavioralJobUpdateManyAndReturnArgs>(args: SelectSubset<T, BehavioralJobUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$BehavioralJobPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one BehavioralJob.
+     * @param {BehavioralJobUpsertArgs} args - Arguments to update or create a BehavioralJob.
+     * @example
+     * // Update or create a BehavioralJob
+     * const behavioralJob = await prisma.behavioralJob.upsert({
+     *   create: {
+     *     // ... data to create a BehavioralJob
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the BehavioralJob we want to update
+     *   }
+     * })
+     */
+    upsert<T extends BehavioralJobUpsertArgs>(args: SelectSubset<T, BehavioralJobUpsertArgs<ExtArgs>>): Prisma__BehavioralJobClient<$Result.GetResult<Prisma.$BehavioralJobPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of BehavioralJobs.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {BehavioralJobCountArgs} args - Arguments to filter BehavioralJobs to count.
+     * @example
+     * // Count the number of BehavioralJobs
+     * const count = await prisma.behavioralJob.count({
+     *   where: {
+     *     // ... the filter for the BehavioralJobs we want to count
+     *   }
+     * })
+    **/
+    count<T extends BehavioralJobCountArgs>(
+      args?: Subset<T, BehavioralJobCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], BehavioralJobCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a BehavioralJob.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {BehavioralJobAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends BehavioralJobAggregateArgs>(args: Subset<T, BehavioralJobAggregateArgs>): Prisma.PrismaPromise<GetBehavioralJobAggregateType<T>>
+
+    /**
+     * Group by BehavioralJob.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {BehavioralJobGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends BehavioralJobGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: BehavioralJobGroupByArgs['orderBy'] }
+        : { orderBy?: BehavioralJobGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, BehavioralJobGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetBehavioralJobGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the BehavioralJob model
+   */
+  readonly fields: BehavioralJobFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for BehavioralJob.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__BehavioralJobClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the BehavioralJob model
+   */
+  interface BehavioralJobFieldRefs {
+    readonly id: FieldRef<"BehavioralJob", 'String'>
+    readonly kind: FieldRef<"BehavioralJob", 'String'>
+    readonly dedupeKey: FieldRef<"BehavioralJob", 'String'>
+    readonly payload: FieldRef<"BehavioralJob", 'Json'>
+    readonly status: FieldRef<"BehavioralJob", 'String'>
+    readonly attempts: FieldRef<"BehavioralJob", 'Int'>
+    readonly maxAttempts: FieldRef<"BehavioralJob", 'Int'>
+    readonly availableAt: FieldRef<"BehavioralJob", 'DateTime'>
+    readonly lockedBy: FieldRef<"BehavioralJob", 'String'>
+    readonly lockedAt: FieldRef<"BehavioralJob", 'DateTime'>
+    readonly lastError: FieldRef<"BehavioralJob", 'String'>
+    readonly processedAt: FieldRef<"BehavioralJob", 'DateTime'>
+    readonly createdAt: FieldRef<"BehavioralJob", 'DateTime'>
+    readonly updatedAt: FieldRef<"BehavioralJob", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * BehavioralJob findUnique
+   */
+  export type BehavioralJobFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the BehavioralJob
+     */
+    select?: BehavioralJobSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the BehavioralJob
+     */
+    omit?: BehavioralJobOmit<ExtArgs> | null
+    /**
+     * Filter, which BehavioralJob to fetch.
+     */
+    where: BehavioralJobWhereUniqueInput
+  }
+
+  /**
+   * BehavioralJob findUniqueOrThrow
+   */
+  export type BehavioralJobFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the BehavioralJob
+     */
+    select?: BehavioralJobSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the BehavioralJob
+     */
+    omit?: BehavioralJobOmit<ExtArgs> | null
+    /**
+     * Filter, which BehavioralJob to fetch.
+     */
+    where: BehavioralJobWhereUniqueInput
+  }
+
+  /**
+   * BehavioralJob findFirst
+   */
+  export type BehavioralJobFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the BehavioralJob
+     */
+    select?: BehavioralJobSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the BehavioralJob
+     */
+    omit?: BehavioralJobOmit<ExtArgs> | null
+    /**
+     * Filter, which BehavioralJob to fetch.
+     */
+    where?: BehavioralJobWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of BehavioralJobs to fetch.
+     */
+    orderBy?: BehavioralJobOrderByWithRelationInput | BehavioralJobOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for BehavioralJobs.
+     */
+    cursor?: BehavioralJobWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` BehavioralJobs from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` BehavioralJobs.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of BehavioralJobs.
+     */
+    distinct?: BehavioralJobScalarFieldEnum | BehavioralJobScalarFieldEnum[]
+  }
+
+  /**
+   * BehavioralJob findFirstOrThrow
+   */
+  export type BehavioralJobFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the BehavioralJob
+     */
+    select?: BehavioralJobSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the BehavioralJob
+     */
+    omit?: BehavioralJobOmit<ExtArgs> | null
+    /**
+     * Filter, which BehavioralJob to fetch.
+     */
+    where?: BehavioralJobWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of BehavioralJobs to fetch.
+     */
+    orderBy?: BehavioralJobOrderByWithRelationInput | BehavioralJobOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for BehavioralJobs.
+     */
+    cursor?: BehavioralJobWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` BehavioralJobs from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` BehavioralJobs.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of BehavioralJobs.
+     */
+    distinct?: BehavioralJobScalarFieldEnum | BehavioralJobScalarFieldEnum[]
+  }
+
+  /**
+   * BehavioralJob findMany
+   */
+  export type BehavioralJobFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the BehavioralJob
+     */
+    select?: BehavioralJobSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the BehavioralJob
+     */
+    omit?: BehavioralJobOmit<ExtArgs> | null
+    /**
+     * Filter, which BehavioralJobs to fetch.
+     */
+    where?: BehavioralJobWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of BehavioralJobs to fetch.
+     */
+    orderBy?: BehavioralJobOrderByWithRelationInput | BehavioralJobOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing BehavioralJobs.
+     */
+    cursor?: BehavioralJobWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` BehavioralJobs from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` BehavioralJobs.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of BehavioralJobs.
+     */
+    distinct?: BehavioralJobScalarFieldEnum | BehavioralJobScalarFieldEnum[]
+  }
+
+  /**
+   * BehavioralJob create
+   */
+  export type BehavioralJobCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the BehavioralJob
+     */
+    select?: BehavioralJobSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the BehavioralJob
+     */
+    omit?: BehavioralJobOmit<ExtArgs> | null
+    /**
+     * The data needed to create a BehavioralJob.
+     */
+    data: XOR<BehavioralJobCreateInput, BehavioralJobUncheckedCreateInput>
+  }
+
+  /**
+   * BehavioralJob createMany
+   */
+  export type BehavioralJobCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many BehavioralJobs.
+     */
+    data: BehavioralJobCreateManyInput | BehavioralJobCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * BehavioralJob createManyAndReturn
+   */
+  export type BehavioralJobCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the BehavioralJob
+     */
+    select?: BehavioralJobSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the BehavioralJob
+     */
+    omit?: BehavioralJobOmit<ExtArgs> | null
+    /**
+     * The data used to create many BehavioralJobs.
+     */
+    data: BehavioralJobCreateManyInput | BehavioralJobCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * BehavioralJob update
+   */
+  export type BehavioralJobUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the BehavioralJob
+     */
+    select?: BehavioralJobSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the BehavioralJob
+     */
+    omit?: BehavioralJobOmit<ExtArgs> | null
+    /**
+     * The data needed to update a BehavioralJob.
+     */
+    data: XOR<BehavioralJobUpdateInput, BehavioralJobUncheckedUpdateInput>
+    /**
+     * Choose, which BehavioralJob to update.
+     */
+    where: BehavioralJobWhereUniqueInput
+  }
+
+  /**
+   * BehavioralJob updateMany
+   */
+  export type BehavioralJobUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update BehavioralJobs.
+     */
+    data: XOR<BehavioralJobUpdateManyMutationInput, BehavioralJobUncheckedUpdateManyInput>
+    /**
+     * Filter which BehavioralJobs to update
+     */
+    where?: BehavioralJobWhereInput
+    /**
+     * Limit how many BehavioralJobs to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * BehavioralJob updateManyAndReturn
+   */
+  export type BehavioralJobUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the BehavioralJob
+     */
+    select?: BehavioralJobSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the BehavioralJob
+     */
+    omit?: BehavioralJobOmit<ExtArgs> | null
+    /**
+     * The data used to update BehavioralJobs.
+     */
+    data: XOR<BehavioralJobUpdateManyMutationInput, BehavioralJobUncheckedUpdateManyInput>
+    /**
+     * Filter which BehavioralJobs to update
+     */
+    where?: BehavioralJobWhereInput
+    /**
+     * Limit how many BehavioralJobs to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * BehavioralJob upsert
+   */
+  export type BehavioralJobUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the BehavioralJob
+     */
+    select?: BehavioralJobSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the BehavioralJob
+     */
+    omit?: BehavioralJobOmit<ExtArgs> | null
+    /**
+     * The filter to search for the BehavioralJob to update in case it exists.
+     */
+    where: BehavioralJobWhereUniqueInput
+    /**
+     * In case the BehavioralJob found by the `where` argument doesn't exist, create a new BehavioralJob with this data.
+     */
+    create: XOR<BehavioralJobCreateInput, BehavioralJobUncheckedCreateInput>
+    /**
+     * In case the BehavioralJob was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<BehavioralJobUpdateInput, BehavioralJobUncheckedUpdateInput>
+  }
+
+  /**
+   * BehavioralJob delete
+   */
+  export type BehavioralJobDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the BehavioralJob
+     */
+    select?: BehavioralJobSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the BehavioralJob
+     */
+    omit?: BehavioralJobOmit<ExtArgs> | null
+    /**
+     * Filter which BehavioralJob to delete.
+     */
+    where: BehavioralJobWhereUniqueInput
+  }
+
+  /**
+   * BehavioralJob deleteMany
+   */
+  export type BehavioralJobDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which BehavioralJobs to delete
+     */
+    where?: BehavioralJobWhereInput
+    /**
+     * Limit how many BehavioralJobs to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * BehavioralJob without action
+   */
+  export type BehavioralJobDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the BehavioralJob
+     */
+    select?: BehavioralJobSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the BehavioralJob
+     */
+    omit?: BehavioralJobOmit<ExtArgs> | null
+  }
+
+
+  /**
+   * Model BehavioralIssue
+   */
+
+  export type AggregateBehavioralIssue = {
+    _count: BehavioralIssueCountAggregateOutputType | null
+    _avg: BehavioralIssueAvgAggregateOutputType | null
+    _sum: BehavioralIssueSumAggregateOutputType | null
+    _min: BehavioralIssueMinAggregateOutputType | null
+    _max: BehavioralIssueMaxAggregateOutputType | null
+  }
+
+  export type BehavioralIssueAvgAggregateOutputType = {
+    count: number | null
+  }
+
+  export type BehavioralIssueSumAggregateOutputType = {
+    count: number | null
+  }
+
+  export type BehavioralIssueMinAggregateOutputType = {
+    id: string | null
+    issueKey: string | null
+    userId: string | null
+    email: string | null
+    ruleId: string | null
+    status: string | null
+    count: number | null
+    firstSeenAt: Date | null
+    lastSeenAt: Date | null
+    notifiedAt: Date | null
+    resolvedAt: Date | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type BehavioralIssueMaxAggregateOutputType = {
+    id: string | null
+    issueKey: string | null
+    userId: string | null
+    email: string | null
+    ruleId: string | null
+    status: string | null
+    count: number | null
+    firstSeenAt: Date | null
+    lastSeenAt: Date | null
+    notifiedAt: Date | null
+    resolvedAt: Date | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type BehavioralIssueCountAggregateOutputType = {
+    id: number
+    issueKey: number
+    userId: number
+    email: number
+    ruleId: number
+    status: number
+    signals: number
+    count: number
+    firstSeenAt: number
+    lastSeenAt: number
+    notifiedAt: number
+    resolvedAt: number
+    createdAt: number
+    updatedAt: number
+    _all: number
+  }
+
+
+  export type BehavioralIssueAvgAggregateInputType = {
+    count?: true
+  }
+
+  export type BehavioralIssueSumAggregateInputType = {
+    count?: true
+  }
+
+  export type BehavioralIssueMinAggregateInputType = {
+    id?: true
+    issueKey?: true
+    userId?: true
+    email?: true
+    ruleId?: true
+    status?: true
+    count?: true
+    firstSeenAt?: true
+    lastSeenAt?: true
+    notifiedAt?: true
+    resolvedAt?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type BehavioralIssueMaxAggregateInputType = {
+    id?: true
+    issueKey?: true
+    userId?: true
+    email?: true
+    ruleId?: true
+    status?: true
+    count?: true
+    firstSeenAt?: true
+    lastSeenAt?: true
+    notifiedAt?: true
+    resolvedAt?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type BehavioralIssueCountAggregateInputType = {
+    id?: true
+    issueKey?: true
+    userId?: true
+    email?: true
+    ruleId?: true
+    status?: true
+    signals?: true
+    count?: true
+    firstSeenAt?: true
+    lastSeenAt?: true
+    notifiedAt?: true
+    resolvedAt?: true
+    createdAt?: true
+    updatedAt?: true
+    _all?: true
+  }
+
+  export type BehavioralIssueAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which BehavioralIssue to aggregate.
+     */
+    where?: BehavioralIssueWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of BehavioralIssues to fetch.
+     */
+    orderBy?: BehavioralIssueOrderByWithRelationInput | BehavioralIssueOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: BehavioralIssueWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` BehavioralIssues from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` BehavioralIssues.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned BehavioralIssues
+    **/
+    _count?: true | BehavioralIssueCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to average
+    **/
+    _avg?: BehavioralIssueAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: BehavioralIssueSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: BehavioralIssueMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: BehavioralIssueMaxAggregateInputType
+  }
+
+  export type GetBehavioralIssueAggregateType<T extends BehavioralIssueAggregateArgs> = {
+        [P in keyof T & keyof AggregateBehavioralIssue]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateBehavioralIssue[P]>
+      : GetScalarType<T[P], AggregateBehavioralIssue[P]>
+  }
+
+
+
+
+  export type BehavioralIssueGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: BehavioralIssueWhereInput
+    orderBy?: BehavioralIssueOrderByWithAggregationInput | BehavioralIssueOrderByWithAggregationInput[]
+    by: BehavioralIssueScalarFieldEnum[] | BehavioralIssueScalarFieldEnum
+    having?: BehavioralIssueScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: BehavioralIssueCountAggregateInputType | true
+    _avg?: BehavioralIssueAvgAggregateInputType
+    _sum?: BehavioralIssueSumAggregateInputType
+    _min?: BehavioralIssueMinAggregateInputType
+    _max?: BehavioralIssueMaxAggregateInputType
+  }
+
+  export type BehavioralIssueGroupByOutputType = {
+    id: string
+    issueKey: string
+    userId: string | null
+    email: string
+    ruleId: string
+    status: string
+    signals: JsonValue
+    count: number
+    firstSeenAt: Date
+    lastSeenAt: Date
+    notifiedAt: Date | null
+    resolvedAt: Date | null
+    createdAt: Date
+    updatedAt: Date
+    _count: BehavioralIssueCountAggregateOutputType | null
+    _avg: BehavioralIssueAvgAggregateOutputType | null
+    _sum: BehavioralIssueSumAggregateOutputType | null
+    _min: BehavioralIssueMinAggregateOutputType | null
+    _max: BehavioralIssueMaxAggregateOutputType | null
+  }
+
+  type GetBehavioralIssueGroupByPayload<T extends BehavioralIssueGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<BehavioralIssueGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof BehavioralIssueGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], BehavioralIssueGroupByOutputType[P]>
+            : GetScalarType<T[P], BehavioralIssueGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type BehavioralIssueSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    issueKey?: boolean
+    userId?: boolean
+    email?: boolean
+    ruleId?: boolean
+    status?: boolean
+    signals?: boolean
+    count?: boolean
+    firstSeenAt?: boolean
+    lastSeenAt?: boolean
+    notifiedAt?: boolean
+    resolvedAt?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    user?: boolean | BehavioralIssue$userArgs<ExtArgs>
+  }, ExtArgs["result"]["behavioralIssue"]>
+
+  export type BehavioralIssueSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    issueKey?: boolean
+    userId?: boolean
+    email?: boolean
+    ruleId?: boolean
+    status?: boolean
+    signals?: boolean
+    count?: boolean
+    firstSeenAt?: boolean
+    lastSeenAt?: boolean
+    notifiedAt?: boolean
+    resolvedAt?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    user?: boolean | BehavioralIssue$userArgs<ExtArgs>
+  }, ExtArgs["result"]["behavioralIssue"]>
+
+  export type BehavioralIssueSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    issueKey?: boolean
+    userId?: boolean
+    email?: boolean
+    ruleId?: boolean
+    status?: boolean
+    signals?: boolean
+    count?: boolean
+    firstSeenAt?: boolean
+    lastSeenAt?: boolean
+    notifiedAt?: boolean
+    resolvedAt?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    user?: boolean | BehavioralIssue$userArgs<ExtArgs>
+  }, ExtArgs["result"]["behavioralIssue"]>
+
+  export type BehavioralIssueSelectScalar = {
+    id?: boolean
+    issueKey?: boolean
+    userId?: boolean
+    email?: boolean
+    ruleId?: boolean
+    status?: boolean
+    signals?: boolean
+    count?: boolean
+    firstSeenAt?: boolean
+    lastSeenAt?: boolean
+    notifiedAt?: boolean
+    resolvedAt?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }
+
+  export type BehavioralIssueOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "issueKey" | "userId" | "email" | "ruleId" | "status" | "signals" | "count" | "firstSeenAt" | "lastSeenAt" | "notifiedAt" | "resolvedAt" | "createdAt" | "updatedAt", ExtArgs["result"]["behavioralIssue"]>
+  export type BehavioralIssueInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    user?: boolean | BehavioralIssue$userArgs<ExtArgs>
+  }
+  export type BehavioralIssueIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    user?: boolean | BehavioralIssue$userArgs<ExtArgs>
+  }
+  export type BehavioralIssueIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    user?: boolean | BehavioralIssue$userArgs<ExtArgs>
+  }
+
+  export type $BehavioralIssuePayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "BehavioralIssue"
+    objects: {
+      user: Prisma.$UserPayload<ExtArgs> | null
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      issueKey: string
+      userId: string | null
+      email: string
+      ruleId: string
+      status: string
+      signals: Prisma.JsonValue
+      count: number
+      firstSeenAt: Date
+      lastSeenAt: Date
+      notifiedAt: Date | null
+      resolvedAt: Date | null
+      createdAt: Date
+      updatedAt: Date
+    }, ExtArgs["result"]["behavioralIssue"]>
+    composites: {}
+  }
+
+  type BehavioralIssueGetPayload<S extends boolean | null | undefined | BehavioralIssueDefaultArgs> = $Result.GetResult<Prisma.$BehavioralIssuePayload, S>
+
+  type BehavioralIssueCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<BehavioralIssueFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: BehavioralIssueCountAggregateInputType | true
+    }
+
+  export interface BehavioralIssueDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['BehavioralIssue'], meta: { name: 'BehavioralIssue' } }
+    /**
+     * Find zero or one BehavioralIssue that matches the filter.
+     * @param {BehavioralIssueFindUniqueArgs} args - Arguments to find a BehavioralIssue
+     * @example
+     * // Get one BehavioralIssue
+     * const behavioralIssue = await prisma.behavioralIssue.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends BehavioralIssueFindUniqueArgs>(args: SelectSubset<T, BehavioralIssueFindUniqueArgs<ExtArgs>>): Prisma__BehavioralIssueClient<$Result.GetResult<Prisma.$BehavioralIssuePayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one BehavioralIssue that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {BehavioralIssueFindUniqueOrThrowArgs} args - Arguments to find a BehavioralIssue
+     * @example
+     * // Get one BehavioralIssue
+     * const behavioralIssue = await prisma.behavioralIssue.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends BehavioralIssueFindUniqueOrThrowArgs>(args: SelectSubset<T, BehavioralIssueFindUniqueOrThrowArgs<ExtArgs>>): Prisma__BehavioralIssueClient<$Result.GetResult<Prisma.$BehavioralIssuePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first BehavioralIssue that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {BehavioralIssueFindFirstArgs} args - Arguments to find a BehavioralIssue
+     * @example
+     * // Get one BehavioralIssue
+     * const behavioralIssue = await prisma.behavioralIssue.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends BehavioralIssueFindFirstArgs>(args?: SelectSubset<T, BehavioralIssueFindFirstArgs<ExtArgs>>): Prisma__BehavioralIssueClient<$Result.GetResult<Prisma.$BehavioralIssuePayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first BehavioralIssue that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {BehavioralIssueFindFirstOrThrowArgs} args - Arguments to find a BehavioralIssue
+     * @example
+     * // Get one BehavioralIssue
+     * const behavioralIssue = await prisma.behavioralIssue.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends BehavioralIssueFindFirstOrThrowArgs>(args?: SelectSubset<T, BehavioralIssueFindFirstOrThrowArgs<ExtArgs>>): Prisma__BehavioralIssueClient<$Result.GetResult<Prisma.$BehavioralIssuePayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more BehavioralIssues that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {BehavioralIssueFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all BehavioralIssues
+     * const behavioralIssues = await prisma.behavioralIssue.findMany()
+     * 
+     * // Get first 10 BehavioralIssues
+     * const behavioralIssues = await prisma.behavioralIssue.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const behavioralIssueWithIdOnly = await prisma.behavioralIssue.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends BehavioralIssueFindManyArgs>(args?: SelectSubset<T, BehavioralIssueFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$BehavioralIssuePayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a BehavioralIssue.
+     * @param {BehavioralIssueCreateArgs} args - Arguments to create a BehavioralIssue.
+     * @example
+     * // Create one BehavioralIssue
+     * const BehavioralIssue = await prisma.behavioralIssue.create({
+     *   data: {
+     *     // ... data to create a BehavioralIssue
+     *   }
+     * })
+     * 
+     */
+    create<T extends BehavioralIssueCreateArgs>(args: SelectSubset<T, BehavioralIssueCreateArgs<ExtArgs>>): Prisma__BehavioralIssueClient<$Result.GetResult<Prisma.$BehavioralIssuePayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many BehavioralIssues.
+     * @param {BehavioralIssueCreateManyArgs} args - Arguments to create many BehavioralIssues.
+     * @example
+     * // Create many BehavioralIssues
+     * const behavioralIssue = await prisma.behavioralIssue.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends BehavioralIssueCreateManyArgs>(args?: SelectSubset<T, BehavioralIssueCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many BehavioralIssues and returns the data saved in the database.
+     * @param {BehavioralIssueCreateManyAndReturnArgs} args - Arguments to create many BehavioralIssues.
+     * @example
+     * // Create many BehavioralIssues
+     * const behavioralIssue = await prisma.behavioralIssue.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many BehavioralIssues and only return the `id`
+     * const behavioralIssueWithIdOnly = await prisma.behavioralIssue.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends BehavioralIssueCreateManyAndReturnArgs>(args?: SelectSubset<T, BehavioralIssueCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$BehavioralIssuePayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a BehavioralIssue.
+     * @param {BehavioralIssueDeleteArgs} args - Arguments to delete one BehavioralIssue.
+     * @example
+     * // Delete one BehavioralIssue
+     * const BehavioralIssue = await prisma.behavioralIssue.delete({
+     *   where: {
+     *     // ... filter to delete one BehavioralIssue
+     *   }
+     * })
+     * 
+     */
+    delete<T extends BehavioralIssueDeleteArgs>(args: SelectSubset<T, BehavioralIssueDeleteArgs<ExtArgs>>): Prisma__BehavioralIssueClient<$Result.GetResult<Prisma.$BehavioralIssuePayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one BehavioralIssue.
+     * @param {BehavioralIssueUpdateArgs} args - Arguments to update one BehavioralIssue.
+     * @example
+     * // Update one BehavioralIssue
+     * const behavioralIssue = await prisma.behavioralIssue.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends BehavioralIssueUpdateArgs>(args: SelectSubset<T, BehavioralIssueUpdateArgs<ExtArgs>>): Prisma__BehavioralIssueClient<$Result.GetResult<Prisma.$BehavioralIssuePayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more BehavioralIssues.
+     * @param {BehavioralIssueDeleteManyArgs} args - Arguments to filter BehavioralIssues to delete.
+     * @example
+     * // Delete a few BehavioralIssues
+     * const { count } = await prisma.behavioralIssue.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends BehavioralIssueDeleteManyArgs>(args?: SelectSubset<T, BehavioralIssueDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more BehavioralIssues.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {BehavioralIssueUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many BehavioralIssues
+     * const behavioralIssue = await prisma.behavioralIssue.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends BehavioralIssueUpdateManyArgs>(args: SelectSubset<T, BehavioralIssueUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more BehavioralIssues and returns the data updated in the database.
+     * @param {BehavioralIssueUpdateManyAndReturnArgs} args - Arguments to update many BehavioralIssues.
+     * @example
+     * // Update many BehavioralIssues
+     * const behavioralIssue = await prisma.behavioralIssue.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more BehavioralIssues and only return the `id`
+     * const behavioralIssueWithIdOnly = await prisma.behavioralIssue.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends BehavioralIssueUpdateManyAndReturnArgs>(args: SelectSubset<T, BehavioralIssueUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$BehavioralIssuePayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one BehavioralIssue.
+     * @param {BehavioralIssueUpsertArgs} args - Arguments to update or create a BehavioralIssue.
+     * @example
+     * // Update or create a BehavioralIssue
+     * const behavioralIssue = await prisma.behavioralIssue.upsert({
+     *   create: {
+     *     // ... data to create a BehavioralIssue
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the BehavioralIssue we want to update
+     *   }
+     * })
+     */
+    upsert<T extends BehavioralIssueUpsertArgs>(args: SelectSubset<T, BehavioralIssueUpsertArgs<ExtArgs>>): Prisma__BehavioralIssueClient<$Result.GetResult<Prisma.$BehavioralIssuePayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of BehavioralIssues.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {BehavioralIssueCountArgs} args - Arguments to filter BehavioralIssues to count.
+     * @example
+     * // Count the number of BehavioralIssues
+     * const count = await prisma.behavioralIssue.count({
+     *   where: {
+     *     // ... the filter for the BehavioralIssues we want to count
+     *   }
+     * })
+    **/
+    count<T extends BehavioralIssueCountArgs>(
+      args?: Subset<T, BehavioralIssueCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], BehavioralIssueCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a BehavioralIssue.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {BehavioralIssueAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends BehavioralIssueAggregateArgs>(args: Subset<T, BehavioralIssueAggregateArgs>): Prisma.PrismaPromise<GetBehavioralIssueAggregateType<T>>
+
+    /**
+     * Group by BehavioralIssue.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {BehavioralIssueGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends BehavioralIssueGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: BehavioralIssueGroupByArgs['orderBy'] }
+        : { orderBy?: BehavioralIssueGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, BehavioralIssueGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetBehavioralIssueGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the BehavioralIssue model
+   */
+  readonly fields: BehavioralIssueFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for BehavioralIssue.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__BehavioralIssueClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    user<T extends BehavioralIssue$userArgs<ExtArgs> = {}>(args?: Subset<T, BehavioralIssue$userArgs<ExtArgs>>): Prisma__UserClient<$Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the BehavioralIssue model
+   */
+  interface BehavioralIssueFieldRefs {
+    readonly id: FieldRef<"BehavioralIssue", 'String'>
+    readonly issueKey: FieldRef<"BehavioralIssue", 'String'>
+    readonly userId: FieldRef<"BehavioralIssue", 'String'>
+    readonly email: FieldRef<"BehavioralIssue", 'String'>
+    readonly ruleId: FieldRef<"BehavioralIssue", 'String'>
+    readonly status: FieldRef<"BehavioralIssue", 'String'>
+    readonly signals: FieldRef<"BehavioralIssue", 'Json'>
+    readonly count: FieldRef<"BehavioralIssue", 'Int'>
+    readonly firstSeenAt: FieldRef<"BehavioralIssue", 'DateTime'>
+    readonly lastSeenAt: FieldRef<"BehavioralIssue", 'DateTime'>
+    readonly notifiedAt: FieldRef<"BehavioralIssue", 'DateTime'>
+    readonly resolvedAt: FieldRef<"BehavioralIssue", 'DateTime'>
+    readonly createdAt: FieldRef<"BehavioralIssue", 'DateTime'>
+    readonly updatedAt: FieldRef<"BehavioralIssue", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * BehavioralIssue findUnique
+   */
+  export type BehavioralIssueFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the BehavioralIssue
+     */
+    select?: BehavioralIssueSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the BehavioralIssue
+     */
+    omit?: BehavioralIssueOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: BehavioralIssueInclude<ExtArgs> | null
+    /**
+     * Filter, which BehavioralIssue to fetch.
+     */
+    where: BehavioralIssueWhereUniqueInput
+  }
+
+  /**
+   * BehavioralIssue findUniqueOrThrow
+   */
+  export type BehavioralIssueFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the BehavioralIssue
+     */
+    select?: BehavioralIssueSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the BehavioralIssue
+     */
+    omit?: BehavioralIssueOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: BehavioralIssueInclude<ExtArgs> | null
+    /**
+     * Filter, which BehavioralIssue to fetch.
+     */
+    where: BehavioralIssueWhereUniqueInput
+  }
+
+  /**
+   * BehavioralIssue findFirst
+   */
+  export type BehavioralIssueFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the BehavioralIssue
+     */
+    select?: BehavioralIssueSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the BehavioralIssue
+     */
+    omit?: BehavioralIssueOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: BehavioralIssueInclude<ExtArgs> | null
+    /**
+     * Filter, which BehavioralIssue to fetch.
+     */
+    where?: BehavioralIssueWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of BehavioralIssues to fetch.
+     */
+    orderBy?: BehavioralIssueOrderByWithRelationInput | BehavioralIssueOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for BehavioralIssues.
+     */
+    cursor?: BehavioralIssueWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` BehavioralIssues from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` BehavioralIssues.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of BehavioralIssues.
+     */
+    distinct?: BehavioralIssueScalarFieldEnum | BehavioralIssueScalarFieldEnum[]
+  }
+
+  /**
+   * BehavioralIssue findFirstOrThrow
+   */
+  export type BehavioralIssueFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the BehavioralIssue
+     */
+    select?: BehavioralIssueSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the BehavioralIssue
+     */
+    omit?: BehavioralIssueOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: BehavioralIssueInclude<ExtArgs> | null
+    /**
+     * Filter, which BehavioralIssue to fetch.
+     */
+    where?: BehavioralIssueWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of BehavioralIssues to fetch.
+     */
+    orderBy?: BehavioralIssueOrderByWithRelationInput | BehavioralIssueOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for BehavioralIssues.
+     */
+    cursor?: BehavioralIssueWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` BehavioralIssues from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` BehavioralIssues.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of BehavioralIssues.
+     */
+    distinct?: BehavioralIssueScalarFieldEnum | BehavioralIssueScalarFieldEnum[]
+  }
+
+  /**
+   * BehavioralIssue findMany
+   */
+  export type BehavioralIssueFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the BehavioralIssue
+     */
+    select?: BehavioralIssueSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the BehavioralIssue
+     */
+    omit?: BehavioralIssueOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: BehavioralIssueInclude<ExtArgs> | null
+    /**
+     * Filter, which BehavioralIssues to fetch.
+     */
+    where?: BehavioralIssueWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of BehavioralIssues to fetch.
+     */
+    orderBy?: BehavioralIssueOrderByWithRelationInput | BehavioralIssueOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing BehavioralIssues.
+     */
+    cursor?: BehavioralIssueWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` BehavioralIssues from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` BehavioralIssues.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of BehavioralIssues.
+     */
+    distinct?: BehavioralIssueScalarFieldEnum | BehavioralIssueScalarFieldEnum[]
+  }
+
+  /**
+   * BehavioralIssue create
+   */
+  export type BehavioralIssueCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the BehavioralIssue
+     */
+    select?: BehavioralIssueSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the BehavioralIssue
+     */
+    omit?: BehavioralIssueOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: BehavioralIssueInclude<ExtArgs> | null
+    /**
+     * The data needed to create a BehavioralIssue.
+     */
+    data: XOR<BehavioralIssueCreateInput, BehavioralIssueUncheckedCreateInput>
+  }
+
+  /**
+   * BehavioralIssue createMany
+   */
+  export type BehavioralIssueCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many BehavioralIssues.
+     */
+    data: BehavioralIssueCreateManyInput | BehavioralIssueCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * BehavioralIssue createManyAndReturn
+   */
+  export type BehavioralIssueCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the BehavioralIssue
+     */
+    select?: BehavioralIssueSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the BehavioralIssue
+     */
+    omit?: BehavioralIssueOmit<ExtArgs> | null
+    /**
+     * The data used to create many BehavioralIssues.
+     */
+    data: BehavioralIssueCreateManyInput | BehavioralIssueCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: BehavioralIssueIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * BehavioralIssue update
+   */
+  export type BehavioralIssueUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the BehavioralIssue
+     */
+    select?: BehavioralIssueSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the BehavioralIssue
+     */
+    omit?: BehavioralIssueOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: BehavioralIssueInclude<ExtArgs> | null
+    /**
+     * The data needed to update a BehavioralIssue.
+     */
+    data: XOR<BehavioralIssueUpdateInput, BehavioralIssueUncheckedUpdateInput>
+    /**
+     * Choose, which BehavioralIssue to update.
+     */
+    where: BehavioralIssueWhereUniqueInput
+  }
+
+  /**
+   * BehavioralIssue updateMany
+   */
+  export type BehavioralIssueUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update BehavioralIssues.
+     */
+    data: XOR<BehavioralIssueUpdateManyMutationInput, BehavioralIssueUncheckedUpdateManyInput>
+    /**
+     * Filter which BehavioralIssues to update
+     */
+    where?: BehavioralIssueWhereInput
+    /**
+     * Limit how many BehavioralIssues to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * BehavioralIssue updateManyAndReturn
+   */
+  export type BehavioralIssueUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the BehavioralIssue
+     */
+    select?: BehavioralIssueSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the BehavioralIssue
+     */
+    omit?: BehavioralIssueOmit<ExtArgs> | null
+    /**
+     * The data used to update BehavioralIssues.
+     */
+    data: XOR<BehavioralIssueUpdateManyMutationInput, BehavioralIssueUncheckedUpdateManyInput>
+    /**
+     * Filter which BehavioralIssues to update
+     */
+    where?: BehavioralIssueWhereInput
+    /**
+     * Limit how many BehavioralIssues to update.
+     */
+    limit?: number
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: BehavioralIssueIncludeUpdateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * BehavioralIssue upsert
+   */
+  export type BehavioralIssueUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the BehavioralIssue
+     */
+    select?: BehavioralIssueSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the BehavioralIssue
+     */
+    omit?: BehavioralIssueOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: BehavioralIssueInclude<ExtArgs> | null
+    /**
+     * The filter to search for the BehavioralIssue to update in case it exists.
+     */
+    where: BehavioralIssueWhereUniqueInput
+    /**
+     * In case the BehavioralIssue found by the `where` argument doesn't exist, create a new BehavioralIssue with this data.
+     */
+    create: XOR<BehavioralIssueCreateInput, BehavioralIssueUncheckedCreateInput>
+    /**
+     * In case the BehavioralIssue was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<BehavioralIssueUpdateInput, BehavioralIssueUncheckedUpdateInput>
+  }
+
+  /**
+   * BehavioralIssue delete
+   */
+  export type BehavioralIssueDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the BehavioralIssue
+     */
+    select?: BehavioralIssueSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the BehavioralIssue
+     */
+    omit?: BehavioralIssueOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: BehavioralIssueInclude<ExtArgs> | null
+    /**
+     * Filter which BehavioralIssue to delete.
+     */
+    where: BehavioralIssueWhereUniqueInput
+  }
+
+  /**
+   * BehavioralIssue deleteMany
+   */
+  export type BehavioralIssueDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which BehavioralIssues to delete
+     */
+    where?: BehavioralIssueWhereInput
+    /**
+     * Limit how many BehavioralIssues to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * BehavioralIssue.user
+   */
+  export type BehavioralIssue$userArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the User
+     */
+    select?: UserSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the User
+     */
+    omit?: UserOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: UserInclude<ExtArgs> | null
+    where?: UserWhereInput
+  }
+
+  /**
+   * BehavioralIssue without action
+   */
+  export type BehavioralIssueDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the BehavioralIssue
+     */
+    select?: BehavioralIssueSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the BehavioralIssue
+     */
+    omit?: BehavioralIssueOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: BehavioralIssueInclude<ExtArgs> | null
+  }
+
+
+  /**
    * Model email_deliveries
    */
 
@@ -47532,6 +50139,46 @@ export namespace Prisma {
   export type Email_jobsScalarFieldEnum = (typeof Email_jobsScalarFieldEnum)[keyof typeof Email_jobsScalarFieldEnum]
 
 
+  export const BehavioralJobScalarFieldEnum: {
+    id: 'id',
+    kind: 'kind',
+    dedupeKey: 'dedupeKey',
+    payload: 'payload',
+    status: 'status',
+    attempts: 'attempts',
+    maxAttempts: 'maxAttempts',
+    availableAt: 'availableAt',
+    lockedBy: 'lockedBy',
+    lockedAt: 'lockedAt',
+    lastError: 'lastError',
+    processedAt: 'processedAt',
+    createdAt: 'createdAt',
+    updatedAt: 'updatedAt'
+  };
+
+  export type BehavioralJobScalarFieldEnum = (typeof BehavioralJobScalarFieldEnum)[keyof typeof BehavioralJobScalarFieldEnum]
+
+
+  export const BehavioralIssueScalarFieldEnum: {
+    id: 'id',
+    issueKey: 'issueKey',
+    userId: 'userId',
+    email: 'email',
+    ruleId: 'ruleId',
+    status: 'status',
+    signals: 'signals',
+    count: 'count',
+    firstSeenAt: 'firstSeenAt',
+    lastSeenAt: 'lastSeenAt',
+    notifiedAt: 'notifiedAt',
+    resolvedAt: 'resolvedAt',
+    createdAt: 'createdAt',
+    updatedAt: 'updatedAt'
+  };
+
+  export type BehavioralIssueScalarFieldEnum = (typeof BehavioralIssueScalarFieldEnum)[keyof typeof BehavioralIssueScalarFieldEnum]
+
+
   export const Email_deliveriesScalarFieldEnum: {
     id: 'id',
     jobId: 'jobId',
@@ -47946,6 +50593,7 @@ export namespace Prisma {
     notifications?: NotificationListRelationFilter
     logins?: UserLoginListRelationFilter
     emailJobs?: Email_jobsListRelationFilter
+    behavioralIssues?: BehavioralIssueListRelationFilter
     otps?: OtpListRelationFilter
     blockedRecords?: BlocklistListRelationFilter
     securityEvents?: SecurityEventListRelationFilter
@@ -47993,6 +50641,7 @@ export namespace Prisma {
     notifications?: NotificationOrderByRelationAggregateInput
     logins?: UserLoginOrderByRelationAggregateInput
     emailJobs?: email_jobsOrderByRelationAggregateInput
+    behavioralIssues?: BehavioralIssueOrderByRelationAggregateInput
     otps?: OtpOrderByRelationAggregateInput
     blockedRecords?: BlocklistOrderByRelationAggregateInput
     securityEvents?: SecurityEventOrderByRelationAggregateInput
@@ -48043,6 +50692,7 @@ export namespace Prisma {
     notifications?: NotificationListRelationFilter
     logins?: UserLoginListRelationFilter
     emailJobs?: Email_jobsListRelationFilter
+    behavioralIssues?: BehavioralIssueListRelationFilter
     otps?: OtpListRelationFilter
     blockedRecords?: BlocklistListRelationFilter
     securityEvents?: SecurityEventListRelationFilter
@@ -50012,6 +52662,207 @@ export namespace Prisma {
     createdAt?: DateTimeWithAggregatesFilter<"email_jobs"> | Date | string
   }
 
+  export type BehavioralJobWhereInput = {
+    AND?: BehavioralJobWhereInput | BehavioralJobWhereInput[]
+    OR?: BehavioralJobWhereInput[]
+    NOT?: BehavioralJobWhereInput | BehavioralJobWhereInput[]
+    id?: StringFilter<"BehavioralJob"> | string
+    kind?: StringFilter<"BehavioralJob"> | string
+    dedupeKey?: StringNullableFilter<"BehavioralJob"> | string | null
+    payload?: JsonFilter<"BehavioralJob">
+    status?: StringFilter<"BehavioralJob"> | string
+    attempts?: IntFilter<"BehavioralJob"> | number
+    maxAttempts?: IntFilter<"BehavioralJob"> | number
+    availableAt?: DateTimeFilter<"BehavioralJob"> | Date | string
+    lockedBy?: StringNullableFilter<"BehavioralJob"> | string | null
+    lockedAt?: DateTimeNullableFilter<"BehavioralJob"> | Date | string | null
+    lastError?: StringNullableFilter<"BehavioralJob"> | string | null
+    processedAt?: DateTimeNullableFilter<"BehavioralJob"> | Date | string | null
+    createdAt?: DateTimeFilter<"BehavioralJob"> | Date | string
+    updatedAt?: DateTimeFilter<"BehavioralJob"> | Date | string
+  }
+
+  export type BehavioralJobOrderByWithRelationInput = {
+    id?: SortOrder
+    kind?: SortOrder
+    dedupeKey?: SortOrderInput | SortOrder
+    payload?: SortOrder
+    status?: SortOrder
+    attempts?: SortOrder
+    maxAttempts?: SortOrder
+    availableAt?: SortOrder
+    lockedBy?: SortOrderInput | SortOrder
+    lockedAt?: SortOrderInput | SortOrder
+    lastError?: SortOrderInput | SortOrder
+    processedAt?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type BehavioralJobWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    dedupeKey?: string
+    AND?: BehavioralJobWhereInput | BehavioralJobWhereInput[]
+    OR?: BehavioralJobWhereInput[]
+    NOT?: BehavioralJobWhereInput | BehavioralJobWhereInput[]
+    kind?: StringFilter<"BehavioralJob"> | string
+    payload?: JsonFilter<"BehavioralJob">
+    status?: StringFilter<"BehavioralJob"> | string
+    attempts?: IntFilter<"BehavioralJob"> | number
+    maxAttempts?: IntFilter<"BehavioralJob"> | number
+    availableAt?: DateTimeFilter<"BehavioralJob"> | Date | string
+    lockedBy?: StringNullableFilter<"BehavioralJob"> | string | null
+    lockedAt?: DateTimeNullableFilter<"BehavioralJob"> | Date | string | null
+    lastError?: StringNullableFilter<"BehavioralJob"> | string | null
+    processedAt?: DateTimeNullableFilter<"BehavioralJob"> | Date | string | null
+    createdAt?: DateTimeFilter<"BehavioralJob"> | Date | string
+    updatedAt?: DateTimeFilter<"BehavioralJob"> | Date | string
+  }, "id" | "dedupeKey">
+
+  export type BehavioralJobOrderByWithAggregationInput = {
+    id?: SortOrder
+    kind?: SortOrder
+    dedupeKey?: SortOrderInput | SortOrder
+    payload?: SortOrder
+    status?: SortOrder
+    attempts?: SortOrder
+    maxAttempts?: SortOrder
+    availableAt?: SortOrder
+    lockedBy?: SortOrderInput | SortOrder
+    lockedAt?: SortOrderInput | SortOrder
+    lastError?: SortOrderInput | SortOrder
+    processedAt?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    _count?: BehavioralJobCountOrderByAggregateInput
+    _avg?: BehavioralJobAvgOrderByAggregateInput
+    _max?: BehavioralJobMaxOrderByAggregateInput
+    _min?: BehavioralJobMinOrderByAggregateInput
+    _sum?: BehavioralJobSumOrderByAggregateInput
+  }
+
+  export type BehavioralJobScalarWhereWithAggregatesInput = {
+    AND?: BehavioralJobScalarWhereWithAggregatesInput | BehavioralJobScalarWhereWithAggregatesInput[]
+    OR?: BehavioralJobScalarWhereWithAggregatesInput[]
+    NOT?: BehavioralJobScalarWhereWithAggregatesInput | BehavioralJobScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"BehavioralJob"> | string
+    kind?: StringWithAggregatesFilter<"BehavioralJob"> | string
+    dedupeKey?: StringNullableWithAggregatesFilter<"BehavioralJob"> | string | null
+    payload?: JsonWithAggregatesFilter<"BehavioralJob">
+    status?: StringWithAggregatesFilter<"BehavioralJob"> | string
+    attempts?: IntWithAggregatesFilter<"BehavioralJob"> | number
+    maxAttempts?: IntWithAggregatesFilter<"BehavioralJob"> | number
+    availableAt?: DateTimeWithAggregatesFilter<"BehavioralJob"> | Date | string
+    lockedBy?: StringNullableWithAggregatesFilter<"BehavioralJob"> | string | null
+    lockedAt?: DateTimeNullableWithAggregatesFilter<"BehavioralJob"> | Date | string | null
+    lastError?: StringNullableWithAggregatesFilter<"BehavioralJob"> | string | null
+    processedAt?: DateTimeNullableWithAggregatesFilter<"BehavioralJob"> | Date | string | null
+    createdAt?: DateTimeWithAggregatesFilter<"BehavioralJob"> | Date | string
+    updatedAt?: DateTimeWithAggregatesFilter<"BehavioralJob"> | Date | string
+  }
+
+  export type BehavioralIssueWhereInput = {
+    AND?: BehavioralIssueWhereInput | BehavioralIssueWhereInput[]
+    OR?: BehavioralIssueWhereInput[]
+    NOT?: BehavioralIssueWhereInput | BehavioralIssueWhereInput[]
+    id?: StringFilter<"BehavioralIssue"> | string
+    issueKey?: StringFilter<"BehavioralIssue"> | string
+    userId?: StringNullableFilter<"BehavioralIssue"> | string | null
+    email?: StringFilter<"BehavioralIssue"> | string
+    ruleId?: StringFilter<"BehavioralIssue"> | string
+    status?: StringFilter<"BehavioralIssue"> | string
+    signals?: JsonFilter<"BehavioralIssue">
+    count?: IntFilter<"BehavioralIssue"> | number
+    firstSeenAt?: DateTimeFilter<"BehavioralIssue"> | Date | string
+    lastSeenAt?: DateTimeFilter<"BehavioralIssue"> | Date | string
+    notifiedAt?: DateTimeNullableFilter<"BehavioralIssue"> | Date | string | null
+    resolvedAt?: DateTimeNullableFilter<"BehavioralIssue"> | Date | string | null
+    createdAt?: DateTimeFilter<"BehavioralIssue"> | Date | string
+    updatedAt?: DateTimeFilter<"BehavioralIssue"> | Date | string
+    user?: XOR<UserNullableScalarRelationFilter, UserWhereInput> | null
+  }
+
+  export type BehavioralIssueOrderByWithRelationInput = {
+    id?: SortOrder
+    issueKey?: SortOrder
+    userId?: SortOrderInput | SortOrder
+    email?: SortOrder
+    ruleId?: SortOrder
+    status?: SortOrder
+    signals?: SortOrder
+    count?: SortOrder
+    firstSeenAt?: SortOrder
+    lastSeenAt?: SortOrder
+    notifiedAt?: SortOrderInput | SortOrder
+    resolvedAt?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    user?: UserOrderByWithRelationInput
+  }
+
+  export type BehavioralIssueWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    issueKey?: string
+    AND?: BehavioralIssueWhereInput | BehavioralIssueWhereInput[]
+    OR?: BehavioralIssueWhereInput[]
+    NOT?: BehavioralIssueWhereInput | BehavioralIssueWhereInput[]
+    userId?: StringNullableFilter<"BehavioralIssue"> | string | null
+    email?: StringFilter<"BehavioralIssue"> | string
+    ruleId?: StringFilter<"BehavioralIssue"> | string
+    status?: StringFilter<"BehavioralIssue"> | string
+    signals?: JsonFilter<"BehavioralIssue">
+    count?: IntFilter<"BehavioralIssue"> | number
+    firstSeenAt?: DateTimeFilter<"BehavioralIssue"> | Date | string
+    lastSeenAt?: DateTimeFilter<"BehavioralIssue"> | Date | string
+    notifiedAt?: DateTimeNullableFilter<"BehavioralIssue"> | Date | string | null
+    resolvedAt?: DateTimeNullableFilter<"BehavioralIssue"> | Date | string | null
+    createdAt?: DateTimeFilter<"BehavioralIssue"> | Date | string
+    updatedAt?: DateTimeFilter<"BehavioralIssue"> | Date | string
+    user?: XOR<UserNullableScalarRelationFilter, UserWhereInput> | null
+  }, "id" | "issueKey">
+
+  export type BehavioralIssueOrderByWithAggregationInput = {
+    id?: SortOrder
+    issueKey?: SortOrder
+    userId?: SortOrderInput | SortOrder
+    email?: SortOrder
+    ruleId?: SortOrder
+    status?: SortOrder
+    signals?: SortOrder
+    count?: SortOrder
+    firstSeenAt?: SortOrder
+    lastSeenAt?: SortOrder
+    notifiedAt?: SortOrderInput | SortOrder
+    resolvedAt?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    _count?: BehavioralIssueCountOrderByAggregateInput
+    _avg?: BehavioralIssueAvgOrderByAggregateInput
+    _max?: BehavioralIssueMaxOrderByAggregateInput
+    _min?: BehavioralIssueMinOrderByAggregateInput
+    _sum?: BehavioralIssueSumOrderByAggregateInput
+  }
+
+  export type BehavioralIssueScalarWhereWithAggregatesInput = {
+    AND?: BehavioralIssueScalarWhereWithAggregatesInput | BehavioralIssueScalarWhereWithAggregatesInput[]
+    OR?: BehavioralIssueScalarWhereWithAggregatesInput[]
+    NOT?: BehavioralIssueScalarWhereWithAggregatesInput | BehavioralIssueScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"BehavioralIssue"> | string
+    issueKey?: StringWithAggregatesFilter<"BehavioralIssue"> | string
+    userId?: StringNullableWithAggregatesFilter<"BehavioralIssue"> | string | null
+    email?: StringWithAggregatesFilter<"BehavioralIssue"> | string
+    ruleId?: StringWithAggregatesFilter<"BehavioralIssue"> | string
+    status?: StringWithAggregatesFilter<"BehavioralIssue"> | string
+    signals?: JsonWithAggregatesFilter<"BehavioralIssue">
+    count?: IntWithAggregatesFilter<"BehavioralIssue"> | number
+    firstSeenAt?: DateTimeWithAggregatesFilter<"BehavioralIssue"> | Date | string
+    lastSeenAt?: DateTimeWithAggregatesFilter<"BehavioralIssue"> | Date | string
+    notifiedAt?: DateTimeNullableWithAggregatesFilter<"BehavioralIssue"> | Date | string | null
+    resolvedAt?: DateTimeNullableWithAggregatesFilter<"BehavioralIssue"> | Date | string | null
+    createdAt?: DateTimeWithAggregatesFilter<"BehavioralIssue"> | Date | string
+    updatedAt?: DateTimeWithAggregatesFilter<"BehavioralIssue"> | Date | string
+  }
+
   export type email_deliveriesWhereInput = {
     AND?: email_deliveriesWhereInput | email_deliveriesWhereInput[]
     OR?: email_deliveriesWhereInput[]
@@ -50852,6 +53703,7 @@ export namespace Prisma {
     notifications?: NotificationCreateNestedManyWithoutUserInput
     logins?: UserLoginCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueCreateNestedManyWithoutUserInput
     otps?: OtpCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventCreateNestedManyWithoutUserInput
@@ -50899,6 +53751,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedCreateNestedManyWithoutUserInput
     logins?: UserLoginUncheckedCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsUncheckedCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueUncheckedCreateNestedManyWithoutUserInput
     otps?: OtpUncheckedCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistUncheckedCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventUncheckedCreateNestedManyWithoutUserInput
@@ -50944,6 +53797,7 @@ export namespace Prisma {
     notifications?: NotificationUpdateManyWithoutUserNestedInput
     logins?: UserLoginUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUpdateManyWithoutUserNestedInput
     otps?: OtpUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUpdateManyWithoutUserNestedInput
@@ -50991,6 +53845,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedUpdateManyWithoutUserNestedInput
     logins?: UserLoginUncheckedUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUncheckedUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUncheckedUpdateManyWithoutUserNestedInput
     otps?: OtpUncheckedUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUncheckedUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUncheckedUpdateManyWithoutUserNestedInput
@@ -53126,6 +55981,243 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
+  export type BehavioralJobCreateInput = {
+    id?: string
+    kind: string
+    dedupeKey?: string | null
+    payload?: JsonNullValueInput | InputJsonValue
+    status?: string
+    attempts?: number
+    maxAttempts?: number
+    availableAt?: Date | string
+    lockedBy?: string | null
+    lockedAt?: Date | string | null
+    lastError?: string | null
+    processedAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type BehavioralJobUncheckedCreateInput = {
+    id?: string
+    kind: string
+    dedupeKey?: string | null
+    payload?: JsonNullValueInput | InputJsonValue
+    status?: string
+    attempts?: number
+    maxAttempts?: number
+    availableAt?: Date | string
+    lockedBy?: string | null
+    lockedAt?: Date | string | null
+    lastError?: string | null
+    processedAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type BehavioralJobUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    kind?: StringFieldUpdateOperationsInput | string
+    dedupeKey?: NullableStringFieldUpdateOperationsInput | string | null
+    payload?: JsonNullValueInput | InputJsonValue
+    status?: StringFieldUpdateOperationsInput | string
+    attempts?: IntFieldUpdateOperationsInput | number
+    maxAttempts?: IntFieldUpdateOperationsInput | number
+    availableAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    lockedBy?: NullableStringFieldUpdateOperationsInput | string | null
+    lockedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastError?: NullableStringFieldUpdateOperationsInput | string | null
+    processedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type BehavioralJobUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    kind?: StringFieldUpdateOperationsInput | string
+    dedupeKey?: NullableStringFieldUpdateOperationsInput | string | null
+    payload?: JsonNullValueInput | InputJsonValue
+    status?: StringFieldUpdateOperationsInput | string
+    attempts?: IntFieldUpdateOperationsInput | number
+    maxAttempts?: IntFieldUpdateOperationsInput | number
+    availableAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    lockedBy?: NullableStringFieldUpdateOperationsInput | string | null
+    lockedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastError?: NullableStringFieldUpdateOperationsInput | string | null
+    processedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type BehavioralJobCreateManyInput = {
+    id?: string
+    kind: string
+    dedupeKey?: string | null
+    payload?: JsonNullValueInput | InputJsonValue
+    status?: string
+    attempts?: number
+    maxAttempts?: number
+    availableAt?: Date | string
+    lockedBy?: string | null
+    lockedAt?: Date | string | null
+    lastError?: string | null
+    processedAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type BehavioralJobUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    kind?: StringFieldUpdateOperationsInput | string
+    dedupeKey?: NullableStringFieldUpdateOperationsInput | string | null
+    payload?: JsonNullValueInput | InputJsonValue
+    status?: StringFieldUpdateOperationsInput | string
+    attempts?: IntFieldUpdateOperationsInput | number
+    maxAttempts?: IntFieldUpdateOperationsInput | number
+    availableAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    lockedBy?: NullableStringFieldUpdateOperationsInput | string | null
+    lockedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastError?: NullableStringFieldUpdateOperationsInput | string | null
+    processedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type BehavioralJobUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    kind?: StringFieldUpdateOperationsInput | string
+    dedupeKey?: NullableStringFieldUpdateOperationsInput | string | null
+    payload?: JsonNullValueInput | InputJsonValue
+    status?: StringFieldUpdateOperationsInput | string
+    attempts?: IntFieldUpdateOperationsInput | number
+    maxAttempts?: IntFieldUpdateOperationsInput | number
+    availableAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    lockedBy?: NullableStringFieldUpdateOperationsInput | string | null
+    lockedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastError?: NullableStringFieldUpdateOperationsInput | string | null
+    processedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type BehavioralIssueCreateInput = {
+    id?: string
+    issueKey: string
+    email: string
+    ruleId: string
+    status?: string
+    signals?: JsonNullValueInput | InputJsonValue
+    count?: number
+    firstSeenAt?: Date | string
+    lastSeenAt?: Date | string
+    notifiedAt?: Date | string | null
+    resolvedAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    user?: UserCreateNestedOneWithoutBehavioralIssuesInput
+  }
+
+  export type BehavioralIssueUncheckedCreateInput = {
+    id?: string
+    issueKey: string
+    userId?: string | null
+    email: string
+    ruleId: string
+    status?: string
+    signals?: JsonNullValueInput | InputJsonValue
+    count?: number
+    firstSeenAt?: Date | string
+    lastSeenAt?: Date | string
+    notifiedAt?: Date | string | null
+    resolvedAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type BehavioralIssueUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    issueKey?: StringFieldUpdateOperationsInput | string
+    email?: StringFieldUpdateOperationsInput | string
+    ruleId?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    signals?: JsonNullValueInput | InputJsonValue
+    count?: IntFieldUpdateOperationsInput | number
+    firstSeenAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    lastSeenAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    notifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    resolvedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    user?: UserUpdateOneWithoutBehavioralIssuesNestedInput
+  }
+
+  export type BehavioralIssueUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    issueKey?: StringFieldUpdateOperationsInput | string
+    userId?: NullableStringFieldUpdateOperationsInput | string | null
+    email?: StringFieldUpdateOperationsInput | string
+    ruleId?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    signals?: JsonNullValueInput | InputJsonValue
+    count?: IntFieldUpdateOperationsInput | number
+    firstSeenAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    lastSeenAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    notifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    resolvedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type BehavioralIssueCreateManyInput = {
+    id?: string
+    issueKey: string
+    userId?: string | null
+    email: string
+    ruleId: string
+    status?: string
+    signals?: JsonNullValueInput | InputJsonValue
+    count?: number
+    firstSeenAt?: Date | string
+    lastSeenAt?: Date | string
+    notifiedAt?: Date | string | null
+    resolvedAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type BehavioralIssueUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    issueKey?: StringFieldUpdateOperationsInput | string
+    email?: StringFieldUpdateOperationsInput | string
+    ruleId?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    signals?: JsonNullValueInput | InputJsonValue
+    count?: IntFieldUpdateOperationsInput | number
+    firstSeenAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    lastSeenAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    notifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    resolvedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type BehavioralIssueUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    issueKey?: StringFieldUpdateOperationsInput | string
+    userId?: NullableStringFieldUpdateOperationsInput | string | null
+    email?: StringFieldUpdateOperationsInput | string
+    ruleId?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    signals?: JsonNullValueInput | InputJsonValue
+    count?: IntFieldUpdateOperationsInput | number
+    firstSeenAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    lastSeenAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    notifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    resolvedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
   export type email_deliveriesCreateInput = {
     id?: string
     jobId?: string | null
@@ -54204,6 +57296,12 @@ export namespace Prisma {
     none?: email_jobsWhereInput
   }
 
+  export type BehavioralIssueListRelationFilter = {
+    every?: BehavioralIssueWhereInput
+    some?: BehavioralIssueWhereInput
+    none?: BehavioralIssueWhereInput
+  }
+
   export type OtpListRelationFilter = {
     every?: OtpWhereInput
     some?: OtpWhereInput
@@ -54330,6 +57428,10 @@ export namespace Prisma {
   }
 
   export type email_jobsOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
+  export type BehavioralIssueOrderByRelationAggregateInput = {
     _count?: SortOrder
   }
 
@@ -55741,6 +58843,122 @@ export namespace Prisma {
     _max?: NestedEnumEmailJobKindFilter<$PrismaModel>
   }
 
+  export type BehavioralJobCountOrderByAggregateInput = {
+    id?: SortOrder
+    kind?: SortOrder
+    dedupeKey?: SortOrder
+    payload?: SortOrder
+    status?: SortOrder
+    attempts?: SortOrder
+    maxAttempts?: SortOrder
+    availableAt?: SortOrder
+    lockedBy?: SortOrder
+    lockedAt?: SortOrder
+    lastError?: SortOrder
+    processedAt?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type BehavioralJobAvgOrderByAggregateInput = {
+    attempts?: SortOrder
+    maxAttempts?: SortOrder
+  }
+
+  export type BehavioralJobMaxOrderByAggregateInput = {
+    id?: SortOrder
+    kind?: SortOrder
+    dedupeKey?: SortOrder
+    status?: SortOrder
+    attempts?: SortOrder
+    maxAttempts?: SortOrder
+    availableAt?: SortOrder
+    lockedBy?: SortOrder
+    lockedAt?: SortOrder
+    lastError?: SortOrder
+    processedAt?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type BehavioralJobMinOrderByAggregateInput = {
+    id?: SortOrder
+    kind?: SortOrder
+    dedupeKey?: SortOrder
+    status?: SortOrder
+    attempts?: SortOrder
+    maxAttempts?: SortOrder
+    availableAt?: SortOrder
+    lockedBy?: SortOrder
+    lockedAt?: SortOrder
+    lastError?: SortOrder
+    processedAt?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type BehavioralJobSumOrderByAggregateInput = {
+    attempts?: SortOrder
+    maxAttempts?: SortOrder
+  }
+
+  export type BehavioralIssueCountOrderByAggregateInput = {
+    id?: SortOrder
+    issueKey?: SortOrder
+    userId?: SortOrder
+    email?: SortOrder
+    ruleId?: SortOrder
+    status?: SortOrder
+    signals?: SortOrder
+    count?: SortOrder
+    firstSeenAt?: SortOrder
+    lastSeenAt?: SortOrder
+    notifiedAt?: SortOrder
+    resolvedAt?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type BehavioralIssueAvgOrderByAggregateInput = {
+    count?: SortOrder
+  }
+
+  export type BehavioralIssueMaxOrderByAggregateInput = {
+    id?: SortOrder
+    issueKey?: SortOrder
+    userId?: SortOrder
+    email?: SortOrder
+    ruleId?: SortOrder
+    status?: SortOrder
+    count?: SortOrder
+    firstSeenAt?: SortOrder
+    lastSeenAt?: SortOrder
+    notifiedAt?: SortOrder
+    resolvedAt?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type BehavioralIssueMinOrderByAggregateInput = {
+    id?: SortOrder
+    issueKey?: SortOrder
+    userId?: SortOrder
+    email?: SortOrder
+    ruleId?: SortOrder
+    status?: SortOrder
+    count?: SortOrder
+    firstSeenAt?: SortOrder
+    lastSeenAt?: SortOrder
+    notifiedAt?: SortOrder
+    resolvedAt?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type BehavioralIssueSumOrderByAggregateInput = {
+    count?: SortOrder
+  }
+
   export type email_deliveriesCountOrderByAggregateInput = {
     id?: SortOrder
     jobId?: SortOrder
@@ -56293,6 +59511,13 @@ export namespace Prisma {
     connect?: email_jobsWhereUniqueInput | email_jobsWhereUniqueInput[]
   }
 
+  export type BehavioralIssueCreateNestedManyWithoutUserInput = {
+    create?: XOR<BehavioralIssueCreateWithoutUserInput, BehavioralIssueUncheckedCreateWithoutUserInput> | BehavioralIssueCreateWithoutUserInput[] | BehavioralIssueUncheckedCreateWithoutUserInput[]
+    connectOrCreate?: BehavioralIssueCreateOrConnectWithoutUserInput | BehavioralIssueCreateOrConnectWithoutUserInput[]
+    createMany?: BehavioralIssueCreateManyUserInputEnvelope
+    connect?: BehavioralIssueWhereUniqueInput | BehavioralIssueWhereUniqueInput[]
+  }
+
   export type OtpCreateNestedManyWithoutUserInput = {
     create?: XOR<OtpCreateWithoutUserInput, OtpUncheckedCreateWithoutUserInput> | OtpCreateWithoutUserInput[] | OtpUncheckedCreateWithoutUserInput[]
     connectOrCreate?: OtpCreateOrConnectWithoutUserInput | OtpCreateOrConnectWithoutUserInput[]
@@ -56514,6 +59739,13 @@ export namespace Prisma {
     connectOrCreate?: email_jobsCreateOrConnectWithoutUserInput | email_jobsCreateOrConnectWithoutUserInput[]
     createMany?: email_jobsCreateManyUserInputEnvelope
     connect?: email_jobsWhereUniqueInput | email_jobsWhereUniqueInput[]
+  }
+
+  export type BehavioralIssueUncheckedCreateNestedManyWithoutUserInput = {
+    create?: XOR<BehavioralIssueCreateWithoutUserInput, BehavioralIssueUncheckedCreateWithoutUserInput> | BehavioralIssueCreateWithoutUserInput[] | BehavioralIssueUncheckedCreateWithoutUserInput[]
+    connectOrCreate?: BehavioralIssueCreateOrConnectWithoutUserInput | BehavioralIssueCreateOrConnectWithoutUserInput[]
+    createMany?: BehavioralIssueCreateManyUserInputEnvelope
+    connect?: BehavioralIssueWhereUniqueInput | BehavioralIssueWhereUniqueInput[]
   }
 
   export type OtpUncheckedCreateNestedManyWithoutUserInput = {
@@ -56863,6 +60095,20 @@ export namespace Prisma {
     update?: email_jobsUpdateWithWhereUniqueWithoutUserInput | email_jobsUpdateWithWhereUniqueWithoutUserInput[]
     updateMany?: email_jobsUpdateManyWithWhereWithoutUserInput | email_jobsUpdateManyWithWhereWithoutUserInput[]
     deleteMany?: email_jobsScalarWhereInput | email_jobsScalarWhereInput[]
+  }
+
+  export type BehavioralIssueUpdateManyWithoutUserNestedInput = {
+    create?: XOR<BehavioralIssueCreateWithoutUserInput, BehavioralIssueUncheckedCreateWithoutUserInput> | BehavioralIssueCreateWithoutUserInput[] | BehavioralIssueUncheckedCreateWithoutUserInput[]
+    connectOrCreate?: BehavioralIssueCreateOrConnectWithoutUserInput | BehavioralIssueCreateOrConnectWithoutUserInput[]
+    upsert?: BehavioralIssueUpsertWithWhereUniqueWithoutUserInput | BehavioralIssueUpsertWithWhereUniqueWithoutUserInput[]
+    createMany?: BehavioralIssueCreateManyUserInputEnvelope
+    set?: BehavioralIssueWhereUniqueInput | BehavioralIssueWhereUniqueInput[]
+    disconnect?: BehavioralIssueWhereUniqueInput | BehavioralIssueWhereUniqueInput[]
+    delete?: BehavioralIssueWhereUniqueInput | BehavioralIssueWhereUniqueInput[]
+    connect?: BehavioralIssueWhereUniqueInput | BehavioralIssueWhereUniqueInput[]
+    update?: BehavioralIssueUpdateWithWhereUniqueWithoutUserInput | BehavioralIssueUpdateWithWhereUniqueWithoutUserInput[]
+    updateMany?: BehavioralIssueUpdateManyWithWhereWithoutUserInput | BehavioralIssueUpdateManyWithWhereWithoutUserInput[]
+    deleteMany?: BehavioralIssueScalarWhereInput | BehavioralIssueScalarWhereInput[]
   }
 
   export type OtpUpdateManyWithoutUserNestedInput = {
@@ -57293,6 +60539,20 @@ export namespace Prisma {
     update?: email_jobsUpdateWithWhereUniqueWithoutUserInput | email_jobsUpdateWithWhereUniqueWithoutUserInput[]
     updateMany?: email_jobsUpdateManyWithWhereWithoutUserInput | email_jobsUpdateManyWithWhereWithoutUserInput[]
     deleteMany?: email_jobsScalarWhereInput | email_jobsScalarWhereInput[]
+  }
+
+  export type BehavioralIssueUncheckedUpdateManyWithoutUserNestedInput = {
+    create?: XOR<BehavioralIssueCreateWithoutUserInput, BehavioralIssueUncheckedCreateWithoutUserInput> | BehavioralIssueCreateWithoutUserInput[] | BehavioralIssueUncheckedCreateWithoutUserInput[]
+    connectOrCreate?: BehavioralIssueCreateOrConnectWithoutUserInput | BehavioralIssueCreateOrConnectWithoutUserInput[]
+    upsert?: BehavioralIssueUpsertWithWhereUniqueWithoutUserInput | BehavioralIssueUpsertWithWhereUniqueWithoutUserInput[]
+    createMany?: BehavioralIssueCreateManyUserInputEnvelope
+    set?: BehavioralIssueWhereUniqueInput | BehavioralIssueWhereUniqueInput[]
+    disconnect?: BehavioralIssueWhereUniqueInput | BehavioralIssueWhereUniqueInput[]
+    delete?: BehavioralIssueWhereUniqueInput | BehavioralIssueWhereUniqueInput[]
+    connect?: BehavioralIssueWhereUniqueInput | BehavioralIssueWhereUniqueInput[]
+    update?: BehavioralIssueUpdateWithWhereUniqueWithoutUserInput | BehavioralIssueUpdateWithWhereUniqueWithoutUserInput[]
+    updateMany?: BehavioralIssueUpdateManyWithWhereWithoutUserInput | BehavioralIssueUpdateManyWithWhereWithoutUserInput[]
+    deleteMany?: BehavioralIssueScalarWhereInput | BehavioralIssueScalarWhereInput[]
   }
 
   export type OtpUncheckedUpdateManyWithoutUserNestedInput = {
@@ -58259,6 +61519,22 @@ export namespace Prisma {
     delete?: UserWhereInput | boolean
     connect?: UserWhereUniqueInput
     update?: XOR<XOR<UserUpdateToOneWithWhereWithoutEmailJobsInput, UserUpdateWithoutEmailJobsInput>, UserUncheckedUpdateWithoutEmailJobsInput>
+  }
+
+  export type UserCreateNestedOneWithoutBehavioralIssuesInput = {
+    create?: XOR<UserCreateWithoutBehavioralIssuesInput, UserUncheckedCreateWithoutBehavioralIssuesInput>
+    connectOrCreate?: UserCreateOrConnectWithoutBehavioralIssuesInput
+    connect?: UserWhereUniqueInput
+  }
+
+  export type UserUpdateOneWithoutBehavioralIssuesNestedInput = {
+    create?: XOR<UserCreateWithoutBehavioralIssuesInput, UserUncheckedCreateWithoutBehavioralIssuesInput>
+    connectOrCreate?: UserCreateOrConnectWithoutBehavioralIssuesInput
+    upsert?: UserUpsertWithoutBehavioralIssuesInput
+    disconnect?: UserWhereInput | boolean
+    delete?: UserWhereInput | boolean
+    connect?: UserWhereUniqueInput
+    update?: XOR<XOR<UserUpdateToOneWithWhereWithoutBehavioralIssuesInput, UserUpdateWithoutBehavioralIssuesInput>, UserUncheckedUpdateWithoutBehavioralIssuesInput>
   }
 
   export type UserCreateNestedOneWithoutBlockedRecordsInput = {
@@ -59288,6 +62564,48 @@ export namespace Prisma {
     skipDuplicates?: boolean
   }
 
+  export type BehavioralIssueCreateWithoutUserInput = {
+    id?: string
+    issueKey: string
+    email: string
+    ruleId: string
+    status?: string
+    signals?: JsonNullValueInput | InputJsonValue
+    count?: number
+    firstSeenAt?: Date | string
+    lastSeenAt?: Date | string
+    notifiedAt?: Date | string | null
+    resolvedAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type BehavioralIssueUncheckedCreateWithoutUserInput = {
+    id?: string
+    issueKey: string
+    email: string
+    ruleId: string
+    status?: string
+    signals?: JsonNullValueInput | InputJsonValue
+    count?: number
+    firstSeenAt?: Date | string
+    lastSeenAt?: Date | string
+    notifiedAt?: Date | string | null
+    resolvedAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type BehavioralIssueCreateOrConnectWithoutUserInput = {
+    where: BehavioralIssueWhereUniqueInput
+    create: XOR<BehavioralIssueCreateWithoutUserInput, BehavioralIssueUncheckedCreateWithoutUserInput>
+  }
+
+  export type BehavioralIssueCreateManyUserInputEnvelope = {
+    data: BehavioralIssueCreateManyUserInput | BehavioralIssueCreateManyUserInput[]
+    skipDuplicates?: boolean
+  }
+
   export type OtpCreateWithoutUserInput = {
     id?: string
     kind: string
@@ -60301,6 +63619,42 @@ export namespace Prisma {
     createdAt?: DateTimeFilter<"email_jobs"> | Date | string
   }
 
+  export type BehavioralIssueUpsertWithWhereUniqueWithoutUserInput = {
+    where: BehavioralIssueWhereUniqueInput
+    update: XOR<BehavioralIssueUpdateWithoutUserInput, BehavioralIssueUncheckedUpdateWithoutUserInput>
+    create: XOR<BehavioralIssueCreateWithoutUserInput, BehavioralIssueUncheckedCreateWithoutUserInput>
+  }
+
+  export type BehavioralIssueUpdateWithWhereUniqueWithoutUserInput = {
+    where: BehavioralIssueWhereUniqueInput
+    data: XOR<BehavioralIssueUpdateWithoutUserInput, BehavioralIssueUncheckedUpdateWithoutUserInput>
+  }
+
+  export type BehavioralIssueUpdateManyWithWhereWithoutUserInput = {
+    where: BehavioralIssueScalarWhereInput
+    data: XOR<BehavioralIssueUpdateManyMutationInput, BehavioralIssueUncheckedUpdateManyWithoutUserInput>
+  }
+
+  export type BehavioralIssueScalarWhereInput = {
+    AND?: BehavioralIssueScalarWhereInput | BehavioralIssueScalarWhereInput[]
+    OR?: BehavioralIssueScalarWhereInput[]
+    NOT?: BehavioralIssueScalarWhereInput | BehavioralIssueScalarWhereInput[]
+    id?: StringFilter<"BehavioralIssue"> | string
+    issueKey?: StringFilter<"BehavioralIssue"> | string
+    userId?: StringNullableFilter<"BehavioralIssue"> | string | null
+    email?: StringFilter<"BehavioralIssue"> | string
+    ruleId?: StringFilter<"BehavioralIssue"> | string
+    status?: StringFilter<"BehavioralIssue"> | string
+    signals?: JsonFilter<"BehavioralIssue">
+    count?: IntFilter<"BehavioralIssue"> | number
+    firstSeenAt?: DateTimeFilter<"BehavioralIssue"> | Date | string
+    lastSeenAt?: DateTimeFilter<"BehavioralIssue"> | Date | string
+    notifiedAt?: DateTimeNullableFilter<"BehavioralIssue"> | Date | string | null
+    resolvedAt?: DateTimeNullableFilter<"BehavioralIssue"> | Date | string | null
+    createdAt?: DateTimeFilter<"BehavioralIssue"> | Date | string
+    updatedAt?: DateTimeFilter<"BehavioralIssue"> | Date | string
+  }
+
   export type OtpUpsertWithWhereUniqueWithoutUserInput = {
     where: OtpWhereUniqueInput
     update: XOR<OtpUpdateWithoutUserInput, OtpUncheckedUpdateWithoutUserInput>
@@ -60745,6 +64099,7 @@ export namespace Prisma {
     notifications?: NotificationCreateNestedManyWithoutUserInput
     logins?: UserLoginCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueCreateNestedManyWithoutUserInput
     otps?: OtpCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventCreateNestedManyWithoutUserInput
@@ -60791,6 +64146,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedCreateNestedManyWithoutUserInput
     logins?: UserLoginUncheckedCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsUncheckedCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueUncheckedCreateNestedManyWithoutUserInput
     otps?: OtpUncheckedCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistUncheckedCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventUncheckedCreateNestedManyWithoutUserInput
@@ -60840,6 +64196,7 @@ export namespace Prisma {
     notifications?: NotificationCreateNestedManyWithoutUserInput
     logins?: UserLoginCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueCreateNestedManyWithoutUserInput
     otps?: OtpCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventCreateNestedManyWithoutUserInput
@@ -60886,6 +64243,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedCreateNestedManyWithoutUserInput
     logins?: UserLoginUncheckedCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsUncheckedCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueUncheckedCreateNestedManyWithoutUserInput
     otps?: OtpUncheckedCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistUncheckedCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventUncheckedCreateNestedManyWithoutUserInput
@@ -60946,6 +64304,7 @@ export namespace Prisma {
     notifications?: NotificationUpdateManyWithoutUserNestedInput
     logins?: UserLoginUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUpdateManyWithoutUserNestedInput
     otps?: OtpUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUpdateManyWithoutUserNestedInput
@@ -60992,6 +64351,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedUpdateManyWithoutUserNestedInput
     logins?: UserLoginUncheckedUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUncheckedUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUncheckedUpdateManyWithoutUserNestedInput
     otps?: OtpUncheckedUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUncheckedUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUncheckedUpdateManyWithoutUserNestedInput
@@ -61047,6 +64407,7 @@ export namespace Prisma {
     notifications?: NotificationUpdateManyWithoutUserNestedInput
     logins?: UserLoginUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUpdateManyWithoutUserNestedInput
     otps?: OtpUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUpdateManyWithoutUserNestedInput
@@ -61093,6 +64454,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedUpdateManyWithoutUserNestedInput
     logins?: UserLoginUncheckedUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUncheckedUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUncheckedUpdateManyWithoutUserNestedInput
     otps?: OtpUncheckedUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUncheckedUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUncheckedUpdateManyWithoutUserNestedInput
@@ -61256,6 +64618,7 @@ export namespace Prisma {
     notifications?: NotificationCreateNestedManyWithoutUserInput
     logins?: UserLoginCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueCreateNestedManyWithoutUserInput
     otps?: OtpCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventCreateNestedManyWithoutUserInput
@@ -61302,6 +64665,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedCreateNestedManyWithoutUserInput
     logins?: UserLoginUncheckedCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsUncheckedCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueUncheckedCreateNestedManyWithoutUserInput
     otps?: OtpUncheckedCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistUncheckedCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventUncheckedCreateNestedManyWithoutUserInput
@@ -61445,6 +64809,7 @@ export namespace Prisma {
     notifications?: NotificationUpdateManyWithoutUserNestedInput
     logins?: UserLoginUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUpdateManyWithoutUserNestedInput
     otps?: OtpUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUpdateManyWithoutUserNestedInput
@@ -61491,6 +64856,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedUpdateManyWithoutUserNestedInput
     logins?: UserLoginUncheckedUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUncheckedUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUncheckedUpdateManyWithoutUserNestedInput
     otps?: OtpUncheckedUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUncheckedUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUncheckedUpdateManyWithoutUserNestedInput
@@ -61564,6 +64930,7 @@ export namespace Prisma {
     notifications?: NotificationCreateNestedManyWithoutUserInput
     logins?: UserLoginCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueCreateNestedManyWithoutUserInput
     otps?: OtpCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventCreateNestedManyWithoutUserInput
@@ -61610,6 +64977,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedCreateNestedManyWithoutUserInput
     logins?: UserLoginUncheckedCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsUncheckedCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueUncheckedCreateNestedManyWithoutUserInput
     otps?: OtpUncheckedCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistUncheckedCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventUncheckedCreateNestedManyWithoutUserInput
@@ -61688,6 +65056,7 @@ export namespace Prisma {
     notifications?: NotificationCreateNestedManyWithoutUserInput
     logins?: UserLoginCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueCreateNestedManyWithoutUserInput
     otps?: OtpCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventCreateNestedManyWithoutUserInput
@@ -61734,6 +65103,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedCreateNestedManyWithoutUserInput
     logins?: UserLoginUncheckedCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsUncheckedCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueUncheckedCreateNestedManyWithoutUserInput
     otps?: OtpUncheckedCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistUncheckedCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventUncheckedCreateNestedManyWithoutUserInput
@@ -61829,6 +65199,7 @@ export namespace Prisma {
     notifications?: NotificationUpdateManyWithoutUserNestedInput
     logins?: UserLoginUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUpdateManyWithoutUserNestedInput
     otps?: OtpUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUpdateManyWithoutUserNestedInput
@@ -61875,6 +65246,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedUpdateManyWithoutUserNestedInput
     logins?: UserLoginUncheckedUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUncheckedUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUncheckedUpdateManyWithoutUserNestedInput
     otps?: OtpUncheckedUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUncheckedUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUncheckedUpdateManyWithoutUserNestedInput
@@ -61965,6 +65337,7 @@ export namespace Prisma {
     notifications?: NotificationUpdateManyWithoutUserNestedInput
     logins?: UserLoginUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUpdateManyWithoutUserNestedInput
     otps?: OtpUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUpdateManyWithoutUserNestedInput
@@ -62011,6 +65384,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedUpdateManyWithoutUserNestedInput
     logins?: UserLoginUncheckedUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUncheckedUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUncheckedUpdateManyWithoutUserNestedInput
     otps?: OtpUncheckedUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUncheckedUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUncheckedUpdateManyWithoutUserNestedInput
@@ -62114,6 +65488,7 @@ export namespace Prisma {
     notifications?: NotificationCreateNestedManyWithoutUserInput
     logins?: UserLoginCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueCreateNestedManyWithoutUserInput
     otps?: OtpCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventCreateNestedManyWithoutUserInput
@@ -62159,6 +65534,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedCreateNestedManyWithoutUserInput
     logins?: UserLoginUncheckedCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsUncheckedCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueUncheckedCreateNestedManyWithoutUserInput
     otps?: OtpUncheckedCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistUncheckedCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventUncheckedCreateNestedManyWithoutUserInput
@@ -62214,6 +65590,7 @@ export namespace Prisma {
     notifications?: NotificationCreateNestedManyWithoutUserInput
     logins?: UserLoginCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueCreateNestedManyWithoutUserInput
     otps?: OtpCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventCreateNestedManyWithoutUserInput
@@ -62260,6 +65637,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedCreateNestedManyWithoutUserInput
     logins?: UserLoginUncheckedCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsUncheckedCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueUncheckedCreateNestedManyWithoutUserInput
     otps?: OtpUncheckedCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistUncheckedCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventUncheckedCreateNestedManyWithoutUserInput
@@ -62402,6 +65780,7 @@ export namespace Prisma {
     notifications?: NotificationUpdateManyWithoutUserNestedInput
     logins?: UserLoginUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUpdateManyWithoutUserNestedInput
     otps?: OtpUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUpdateManyWithoutUserNestedInput
@@ -62448,6 +65827,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedUpdateManyWithoutUserNestedInput
     logins?: UserLoginUncheckedUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUncheckedUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUncheckedUpdateManyWithoutUserNestedInput
     otps?: OtpUncheckedUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUncheckedUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUncheckedUpdateManyWithoutUserNestedInput
@@ -62492,6 +65872,7 @@ export namespace Prisma {
     notifications?: NotificationCreateNestedManyWithoutUserInput
     logins?: UserLoginCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueCreateNestedManyWithoutUserInput
     otps?: OtpCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventCreateNestedManyWithoutUserInput
@@ -62538,6 +65919,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedCreateNestedManyWithoutUserInput
     logins?: UserLoginUncheckedCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsUncheckedCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueUncheckedCreateNestedManyWithoutUserInput
     otps?: OtpUncheckedCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistUncheckedCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventUncheckedCreateNestedManyWithoutUserInput
@@ -62587,6 +65969,7 @@ export namespace Prisma {
     notifications?: NotificationCreateNestedManyWithoutUserInput
     logins?: UserLoginCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueCreateNestedManyWithoutUserInput
     otps?: OtpCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventCreateNestedManyWithoutUserInput
@@ -62633,6 +66016,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedCreateNestedManyWithoutUserInput
     logins?: UserLoginUncheckedCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsUncheckedCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueUncheckedCreateNestedManyWithoutUserInput
     otps?: OtpUncheckedCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistUncheckedCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventUncheckedCreateNestedManyWithoutUserInput
@@ -62693,6 +66077,7 @@ export namespace Prisma {
     notifications?: NotificationUpdateManyWithoutUserNestedInput
     logins?: UserLoginUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUpdateManyWithoutUserNestedInput
     otps?: OtpUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUpdateManyWithoutUserNestedInput
@@ -62739,6 +66124,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedUpdateManyWithoutUserNestedInput
     logins?: UserLoginUncheckedUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUncheckedUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUncheckedUpdateManyWithoutUserNestedInput
     otps?: OtpUncheckedUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUncheckedUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUncheckedUpdateManyWithoutUserNestedInput
@@ -62794,6 +66180,7 @@ export namespace Prisma {
     notifications?: NotificationUpdateManyWithoutUserNestedInput
     logins?: UserLoginUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUpdateManyWithoutUserNestedInput
     otps?: OtpUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUpdateManyWithoutUserNestedInput
@@ -62840,6 +66227,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedUpdateManyWithoutUserNestedInput
     logins?: UserLoginUncheckedUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUncheckedUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUncheckedUpdateManyWithoutUserNestedInput
     otps?: OtpUncheckedUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUncheckedUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUncheckedUpdateManyWithoutUserNestedInput
@@ -62883,6 +66271,7 @@ export namespace Prisma {
     notifications?: NotificationCreateNestedManyWithoutUserInput
     logins?: UserLoginCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueCreateNestedManyWithoutUserInput
     otps?: OtpCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventCreateNestedManyWithoutUserInput
@@ -62929,6 +66318,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedCreateNestedManyWithoutUserInput
     logins?: UserLoginUncheckedCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsUncheckedCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueUncheckedCreateNestedManyWithoutUserInput
     otps?: OtpUncheckedCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistUncheckedCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventUncheckedCreateNestedManyWithoutUserInput
@@ -62989,6 +66379,7 @@ export namespace Prisma {
     notifications?: NotificationUpdateManyWithoutUserNestedInput
     logins?: UserLoginUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUpdateManyWithoutUserNestedInput
     otps?: OtpUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUpdateManyWithoutUserNestedInput
@@ -63035,6 +66426,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedUpdateManyWithoutUserNestedInput
     logins?: UserLoginUncheckedUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUncheckedUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUncheckedUpdateManyWithoutUserNestedInput
     otps?: OtpUncheckedUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUncheckedUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUncheckedUpdateManyWithoutUserNestedInput
@@ -63079,6 +66471,7 @@ export namespace Prisma {
     notifications?: NotificationCreateNestedManyWithoutUserInput
     logins?: UserLoginCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueCreateNestedManyWithoutUserInput
     otps?: OtpCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventCreateNestedManyWithoutUserInput
@@ -63125,6 +66518,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedCreateNestedManyWithoutUserInput
     logins?: UserLoginUncheckedCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsUncheckedCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueUncheckedCreateNestedManyWithoutUserInput
     otps?: OtpUncheckedCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistUncheckedCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventUncheckedCreateNestedManyWithoutUserInput
@@ -63185,6 +66579,7 @@ export namespace Prisma {
     notifications?: NotificationUpdateManyWithoutUserNestedInput
     logins?: UserLoginUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUpdateManyWithoutUserNestedInput
     otps?: OtpUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUpdateManyWithoutUserNestedInput
@@ -63231,6 +66626,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedUpdateManyWithoutUserNestedInput
     logins?: UserLoginUncheckedUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUncheckedUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUncheckedUpdateManyWithoutUserNestedInput
     otps?: OtpUncheckedUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUncheckedUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUncheckedUpdateManyWithoutUserNestedInput
@@ -63275,6 +66671,7 @@ export namespace Prisma {
     notifications?: NotificationCreateNestedManyWithoutUserInput
     logins?: UserLoginCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueCreateNestedManyWithoutUserInput
     otps?: OtpCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventCreateNestedManyWithoutUserInput
@@ -63321,6 +66718,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedCreateNestedManyWithoutUserInput
     logins?: UserLoginUncheckedCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsUncheckedCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueUncheckedCreateNestedManyWithoutUserInput
     otps?: OtpUncheckedCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistUncheckedCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventUncheckedCreateNestedManyWithoutUserInput
@@ -63381,6 +66779,7 @@ export namespace Prisma {
     notifications?: NotificationUpdateManyWithoutUserNestedInput
     logins?: UserLoginUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUpdateManyWithoutUserNestedInput
     otps?: OtpUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUpdateManyWithoutUserNestedInput
@@ -63427,6 +66826,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedUpdateManyWithoutUserNestedInput
     logins?: UserLoginUncheckedUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUncheckedUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUncheckedUpdateManyWithoutUserNestedInput
     otps?: OtpUncheckedUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUncheckedUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUncheckedUpdateManyWithoutUserNestedInput
@@ -63471,6 +66871,7 @@ export namespace Prisma {
     notifications?: NotificationCreateNestedManyWithoutUserInput
     logins?: UserLoginCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueCreateNestedManyWithoutUserInput
     otps?: OtpCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventCreateNestedManyWithoutUserInput
@@ -63517,6 +66918,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedCreateNestedManyWithoutUserInput
     logins?: UserLoginUncheckedCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsUncheckedCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueUncheckedCreateNestedManyWithoutUserInput
     otps?: OtpUncheckedCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistUncheckedCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventUncheckedCreateNestedManyWithoutUserInput
@@ -63577,6 +66979,7 @@ export namespace Prisma {
     notifications?: NotificationUpdateManyWithoutUserNestedInput
     logins?: UserLoginUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUpdateManyWithoutUserNestedInput
     otps?: OtpUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUpdateManyWithoutUserNestedInput
@@ -63623,6 +67026,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedUpdateManyWithoutUserNestedInput
     logins?: UserLoginUncheckedUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUncheckedUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUncheckedUpdateManyWithoutUserNestedInput
     otps?: OtpUncheckedUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUncheckedUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUncheckedUpdateManyWithoutUserNestedInput
@@ -63667,6 +67071,7 @@ export namespace Prisma {
     notifications?: NotificationCreateNestedManyWithoutUserInput
     logins?: UserLoginCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueCreateNestedManyWithoutUserInput
     otps?: OtpCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventCreateNestedManyWithoutUserInput
@@ -63713,6 +67118,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedCreateNestedManyWithoutUserInput
     logins?: UserLoginUncheckedCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsUncheckedCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueUncheckedCreateNestedManyWithoutUserInput
     otps?: OtpUncheckedCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistUncheckedCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventUncheckedCreateNestedManyWithoutUserInput
@@ -63773,6 +67179,7 @@ export namespace Prisma {
     notifications?: NotificationUpdateManyWithoutUserNestedInput
     logins?: UserLoginUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUpdateManyWithoutUserNestedInput
     otps?: OtpUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUpdateManyWithoutUserNestedInput
@@ -63819,6 +67226,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedUpdateManyWithoutUserNestedInput
     logins?: UserLoginUncheckedUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUncheckedUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUncheckedUpdateManyWithoutUserNestedInput
     otps?: OtpUncheckedUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUncheckedUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUncheckedUpdateManyWithoutUserNestedInput
@@ -63863,6 +67271,7 @@ export namespace Prisma {
     notifications?: NotificationCreateNestedManyWithoutUserInput
     logins?: UserLoginCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueCreateNestedManyWithoutUserInput
     otps?: OtpCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventCreateNestedManyWithoutUserInput
@@ -63909,6 +67318,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedCreateNestedManyWithoutUserInput
     logins?: UserLoginUncheckedCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsUncheckedCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueUncheckedCreateNestedManyWithoutUserInput
     otps?: OtpUncheckedCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistUncheckedCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventUncheckedCreateNestedManyWithoutUserInput
@@ -63969,6 +67379,7 @@ export namespace Prisma {
     notifications?: NotificationUpdateManyWithoutUserNestedInput
     logins?: UserLoginUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUpdateManyWithoutUserNestedInput
     otps?: OtpUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUpdateManyWithoutUserNestedInput
@@ -64015,6 +67426,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedUpdateManyWithoutUserNestedInput
     logins?: UserLoginUncheckedUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUncheckedUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUncheckedUpdateManyWithoutUserNestedInput
     otps?: OtpUncheckedUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUncheckedUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUncheckedUpdateManyWithoutUserNestedInput
@@ -64059,6 +67471,7 @@ export namespace Prisma {
     notifications?: NotificationCreateNestedManyWithoutUserInput
     logins?: UserLoginCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueCreateNestedManyWithoutUserInput
     otps?: OtpCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventCreateNestedManyWithoutUserInput
@@ -64105,6 +67518,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedCreateNestedManyWithoutUserInput
     logins?: UserLoginUncheckedCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsUncheckedCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueUncheckedCreateNestedManyWithoutUserInput
     otps?: OtpUncheckedCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistUncheckedCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventUncheckedCreateNestedManyWithoutUserInput
@@ -64165,6 +67579,7 @@ export namespace Prisma {
     notifications?: NotificationUpdateManyWithoutUserNestedInput
     logins?: UserLoginUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUpdateManyWithoutUserNestedInput
     otps?: OtpUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUpdateManyWithoutUserNestedInput
@@ -64211,6 +67626,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedUpdateManyWithoutUserNestedInput
     logins?: UserLoginUncheckedUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUncheckedUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUncheckedUpdateManyWithoutUserNestedInput
     otps?: OtpUncheckedUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUncheckedUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUncheckedUpdateManyWithoutUserNestedInput
@@ -64255,6 +67671,7 @@ export namespace Prisma {
     notifications?: NotificationCreateNestedManyWithoutUserInput
     logins?: UserLoginCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueCreateNestedManyWithoutUserInput
     otps?: OtpCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventCreateNestedManyWithoutUserInput
@@ -64301,6 +67718,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedCreateNestedManyWithoutUserInput
     logins?: UserLoginUncheckedCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsUncheckedCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueUncheckedCreateNestedManyWithoutUserInput
     otps?: OtpUncheckedCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistUncheckedCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventUncheckedCreateNestedManyWithoutUserInput
@@ -64361,6 +67779,7 @@ export namespace Prisma {
     notifications?: NotificationUpdateManyWithoutUserNestedInput
     logins?: UserLoginUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUpdateManyWithoutUserNestedInput
     otps?: OtpUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUpdateManyWithoutUserNestedInput
@@ -64407,6 +67826,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedUpdateManyWithoutUserNestedInput
     logins?: UserLoginUncheckedUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUncheckedUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUncheckedUpdateManyWithoutUserNestedInput
     otps?: OtpUncheckedUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUncheckedUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUncheckedUpdateManyWithoutUserNestedInput
@@ -64452,6 +67872,7 @@ export namespace Prisma {
     notifications?: NotificationCreateNestedManyWithoutUserInput
     logins?: UserLoginCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventCreateNestedManyWithoutUserInput
     pushSubscriptions?: PushSubscriptionCreateNestedManyWithoutUserInput
@@ -64498,6 +67919,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedCreateNestedManyWithoutUserInput
     logins?: UserLoginUncheckedCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsUncheckedCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueUncheckedCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistUncheckedCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventUncheckedCreateNestedManyWithoutUserInput
     pushSubscriptions?: PushSubscriptionUncheckedCreateNestedManyWithoutUserInput
@@ -64558,6 +67980,7 @@ export namespace Prisma {
     notifications?: NotificationUpdateManyWithoutUserNestedInput
     logins?: UserLoginUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUpdateManyWithoutUserNestedInput
     pushSubscriptions?: PushSubscriptionUpdateManyWithoutUserNestedInput
@@ -64604,6 +68027,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedUpdateManyWithoutUserNestedInput
     logins?: UserLoginUncheckedUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUncheckedUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUncheckedUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUncheckedUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUncheckedUpdateManyWithoutUserNestedInput
     pushSubscriptions?: PushSubscriptionUncheckedUpdateManyWithoutUserNestedInput
@@ -64647,6 +68071,7 @@ export namespace Prisma {
     notifications?: NotificationCreateNestedManyWithoutUserInput
     logins?: UserLoginCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueCreateNestedManyWithoutUserInput
     otps?: OtpCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventCreateNestedManyWithoutUserInput
@@ -64693,6 +68118,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedCreateNestedManyWithoutUserInput
     logins?: UserLoginUncheckedCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsUncheckedCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueUncheckedCreateNestedManyWithoutUserInput
     otps?: OtpUncheckedCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistUncheckedCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventUncheckedCreateNestedManyWithoutUserInput
@@ -64753,6 +68179,7 @@ export namespace Prisma {
     notifications?: NotificationUpdateManyWithoutUserNestedInput
     logins?: UserLoginUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUpdateManyWithoutUserNestedInput
     otps?: OtpUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUpdateManyWithoutUserNestedInput
@@ -64799,6 +68226,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedUpdateManyWithoutUserNestedInput
     logins?: UserLoginUncheckedUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUncheckedUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUncheckedUpdateManyWithoutUserNestedInput
     otps?: OtpUncheckedUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUncheckedUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUncheckedUpdateManyWithoutUserNestedInput
@@ -64843,6 +68271,7 @@ export namespace Prisma {
     notifications?: NotificationCreateNestedManyWithoutUserInput
     logins?: UserLoginCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueCreateNestedManyWithoutUserInput
     otps?: OtpCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventCreateNestedManyWithoutUserInput
@@ -64889,6 +68318,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedCreateNestedManyWithoutUserInput
     logins?: UserLoginUncheckedCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsUncheckedCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueUncheckedCreateNestedManyWithoutUserInput
     otps?: OtpUncheckedCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistUncheckedCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventUncheckedCreateNestedManyWithoutUserInput
@@ -64949,6 +68379,7 @@ export namespace Prisma {
     notifications?: NotificationUpdateManyWithoutUserNestedInput
     logins?: UserLoginUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUpdateManyWithoutUserNestedInput
     otps?: OtpUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUpdateManyWithoutUserNestedInput
@@ -64995,6 +68426,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedUpdateManyWithoutUserNestedInput
     logins?: UserLoginUncheckedUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUncheckedUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUncheckedUpdateManyWithoutUserNestedInput
     otps?: OtpUncheckedUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUncheckedUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUncheckedUpdateManyWithoutUserNestedInput
@@ -65039,6 +68471,7 @@ export namespace Prisma {
     notifications?: NotificationCreateNestedManyWithoutUserInput
     logins?: UserLoginCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueCreateNestedManyWithoutUserInput
     otps?: OtpCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventCreateNestedManyWithoutUserInput
@@ -65085,6 +68518,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedCreateNestedManyWithoutUserInput
     logins?: UserLoginUncheckedCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsUncheckedCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueUncheckedCreateNestedManyWithoutUserInput
     otps?: OtpUncheckedCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistUncheckedCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventUncheckedCreateNestedManyWithoutUserInput
@@ -65145,6 +68579,7 @@ export namespace Prisma {
     notifications?: NotificationUpdateManyWithoutUserNestedInput
     logins?: UserLoginUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUpdateManyWithoutUserNestedInput
     otps?: OtpUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUpdateManyWithoutUserNestedInput
@@ -65191,6 +68626,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedUpdateManyWithoutUserNestedInput
     logins?: UserLoginUncheckedUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUncheckedUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUncheckedUpdateManyWithoutUserNestedInput
     otps?: OtpUncheckedUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUncheckedUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUncheckedUpdateManyWithoutUserNestedInput
@@ -65235,6 +68671,7 @@ export namespace Prisma {
     notifications?: NotificationCreateNestedManyWithoutUserInput
     logins?: UserLoginCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueCreateNestedManyWithoutUserInput
     otps?: OtpCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventCreateNestedManyWithoutUserInput
@@ -65281,6 +68718,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedCreateNestedManyWithoutUserInput
     logins?: UserLoginUncheckedCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsUncheckedCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueUncheckedCreateNestedManyWithoutUserInput
     otps?: OtpUncheckedCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistUncheckedCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventUncheckedCreateNestedManyWithoutUserInput
@@ -65369,6 +68807,7 @@ export namespace Prisma {
     notifications?: NotificationUpdateManyWithoutUserNestedInput
     logins?: UserLoginUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUpdateManyWithoutUserNestedInput
     otps?: OtpUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUpdateManyWithoutUserNestedInput
@@ -65415,6 +68854,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedUpdateManyWithoutUserNestedInput
     logins?: UserLoginUncheckedUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUncheckedUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUncheckedUpdateManyWithoutUserNestedInput
     otps?: OtpUncheckedUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUncheckedUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUncheckedUpdateManyWithoutUserNestedInput
@@ -65504,6 +68944,7 @@ export namespace Prisma {
     notifications?: NotificationCreateNestedManyWithoutUserInput
     logins?: UserLoginCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueCreateNestedManyWithoutUserInput
     otps?: OtpCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventCreateNestedManyWithoutUserInput
@@ -65550,6 +68991,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedCreateNestedManyWithoutUserInput
     logins?: UserLoginUncheckedCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsUncheckedCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueUncheckedCreateNestedManyWithoutUserInput
     otps?: OtpUncheckedCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistUncheckedCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventUncheckedCreateNestedManyWithoutUserInput
@@ -65645,6 +69087,7 @@ export namespace Prisma {
     notifications?: NotificationUpdateManyWithoutUserNestedInput
     logins?: UserLoginUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUpdateManyWithoutUserNestedInput
     otps?: OtpUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUpdateManyWithoutUserNestedInput
@@ -65691,6 +69134,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedUpdateManyWithoutUserNestedInput
     logins?: UserLoginUncheckedUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUncheckedUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUncheckedUpdateManyWithoutUserNestedInput
     otps?: OtpUncheckedUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUncheckedUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUncheckedUpdateManyWithoutUserNestedInput
@@ -65735,6 +69179,7 @@ export namespace Prisma {
     notifications?: NotificationCreateNestedManyWithoutUserInput
     logins?: UserLoginCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueCreateNestedManyWithoutUserInput
     otps?: OtpCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventCreateNestedManyWithoutUserInput
@@ -65781,6 +69226,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedCreateNestedManyWithoutUserInput
     logins?: UserLoginUncheckedCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsUncheckedCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueUncheckedCreateNestedManyWithoutUserInput
     otps?: OtpUncheckedCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistUncheckedCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventUncheckedCreateNestedManyWithoutUserInput
@@ -65841,6 +69287,7 @@ export namespace Prisma {
     notifications?: NotificationUpdateManyWithoutUserNestedInput
     logins?: UserLoginUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUpdateManyWithoutUserNestedInput
     otps?: OtpUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUpdateManyWithoutUserNestedInput
@@ -65887,6 +69334,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedUpdateManyWithoutUserNestedInput
     logins?: UserLoginUncheckedUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUncheckedUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUncheckedUpdateManyWithoutUserNestedInput
     otps?: OtpUncheckedUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUncheckedUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUncheckedUpdateManyWithoutUserNestedInput
@@ -65931,6 +69379,7 @@ export namespace Prisma {
     notifications?: NotificationCreateNestedManyWithoutUserInput
     logins?: UserLoginCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueCreateNestedManyWithoutUserInput
     otps?: OtpCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventCreateNestedManyWithoutUserInput
@@ -65977,6 +69426,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedCreateNestedManyWithoutUserInput
     logins?: UserLoginUncheckedCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsUncheckedCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueUncheckedCreateNestedManyWithoutUserInput
     otps?: OtpUncheckedCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistUncheckedCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventUncheckedCreateNestedManyWithoutUserInput
@@ -66037,6 +69487,7 @@ export namespace Prisma {
     notifications?: NotificationUpdateManyWithoutUserNestedInput
     logins?: UserLoginUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUpdateManyWithoutUserNestedInput
     otps?: OtpUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUpdateManyWithoutUserNestedInput
@@ -66083,6 +69534,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedUpdateManyWithoutUserNestedInput
     logins?: UserLoginUncheckedUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUncheckedUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUncheckedUpdateManyWithoutUserNestedInput
     otps?: OtpUncheckedUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUncheckedUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUncheckedUpdateManyWithoutUserNestedInput
@@ -66127,6 +69579,7 @@ export namespace Prisma {
     dataExportRequests?: DataExportRequestCreateNestedManyWithoutUserInput
     logins?: UserLoginCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueCreateNestedManyWithoutUserInput
     otps?: OtpCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventCreateNestedManyWithoutUserInput
@@ -66173,6 +69626,7 @@ export namespace Prisma {
     dataExportRequests?: DataExportRequestUncheckedCreateNestedManyWithoutUserInput
     logins?: UserLoginUncheckedCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsUncheckedCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueUncheckedCreateNestedManyWithoutUserInput
     otps?: OtpUncheckedCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistUncheckedCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventUncheckedCreateNestedManyWithoutUserInput
@@ -66233,6 +69687,7 @@ export namespace Prisma {
     dataExportRequests?: DataExportRequestUpdateManyWithoutUserNestedInput
     logins?: UserLoginUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUpdateManyWithoutUserNestedInput
     otps?: OtpUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUpdateManyWithoutUserNestedInput
@@ -66279,6 +69734,7 @@ export namespace Prisma {
     dataExportRequests?: DataExportRequestUncheckedUpdateManyWithoutUserNestedInput
     logins?: UserLoginUncheckedUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUncheckedUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUncheckedUpdateManyWithoutUserNestedInput
     otps?: OtpUncheckedUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUncheckedUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUncheckedUpdateManyWithoutUserNestedInput
@@ -66323,6 +69779,7 @@ export namespace Prisma {
     dataExportRequests?: DataExportRequestCreateNestedManyWithoutUserInput
     notifications?: NotificationCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueCreateNestedManyWithoutUserInput
     otps?: OtpCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventCreateNestedManyWithoutUserInput
@@ -66369,6 +69826,7 @@ export namespace Prisma {
     dataExportRequests?: DataExportRequestUncheckedCreateNestedManyWithoutUserInput
     notifications?: NotificationUncheckedCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsUncheckedCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueUncheckedCreateNestedManyWithoutUserInput
     otps?: OtpUncheckedCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistUncheckedCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventUncheckedCreateNestedManyWithoutUserInput
@@ -66429,6 +69887,7 @@ export namespace Prisma {
     dataExportRequests?: DataExportRequestUpdateManyWithoutUserNestedInput
     notifications?: NotificationUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUpdateManyWithoutUserNestedInput
     otps?: OtpUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUpdateManyWithoutUserNestedInput
@@ -66475,6 +69934,7 @@ export namespace Prisma {
     dataExportRequests?: DataExportRequestUncheckedUpdateManyWithoutUserNestedInput
     notifications?: NotificationUncheckedUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUncheckedUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUncheckedUpdateManyWithoutUserNestedInput
     otps?: OtpUncheckedUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUncheckedUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUncheckedUpdateManyWithoutUserNestedInput
@@ -66519,6 +69979,7 @@ export namespace Prisma {
     dataExportRequests?: DataExportRequestCreateNestedManyWithoutUserInput
     notifications?: NotificationCreateNestedManyWithoutUserInput
     logins?: UserLoginCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueCreateNestedManyWithoutUserInput
     otps?: OtpCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventCreateNestedManyWithoutUserInput
@@ -66565,6 +70026,7 @@ export namespace Prisma {
     dataExportRequests?: DataExportRequestUncheckedCreateNestedManyWithoutUserInput
     notifications?: NotificationUncheckedCreateNestedManyWithoutUserInput
     logins?: UserLoginUncheckedCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueUncheckedCreateNestedManyWithoutUserInput
     otps?: OtpUncheckedCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistUncheckedCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventUncheckedCreateNestedManyWithoutUserInput
@@ -66625,6 +70087,7 @@ export namespace Prisma {
     dataExportRequests?: DataExportRequestUpdateManyWithoutUserNestedInput
     notifications?: NotificationUpdateManyWithoutUserNestedInput
     logins?: UserLoginUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUpdateManyWithoutUserNestedInput
     otps?: OtpUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUpdateManyWithoutUserNestedInput
@@ -66671,6 +70134,207 @@ export namespace Prisma {
     dataExportRequests?: DataExportRequestUncheckedUpdateManyWithoutUserNestedInput
     notifications?: NotificationUncheckedUpdateManyWithoutUserNestedInput
     logins?: UserLoginUncheckedUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUncheckedUpdateManyWithoutUserNestedInput
+    otps?: OtpUncheckedUpdateManyWithoutUserNestedInput
+    blockedRecords?: BlocklistUncheckedUpdateManyWithoutUsersNestedInput
+    securityEvents?: SecurityEventUncheckedUpdateManyWithoutUserNestedInput
+    pushSubscriptions?: PushSubscriptionUncheckedUpdateManyWithoutUserNestedInput
+    tipLogs?: UserTipLogUncheckedUpdateManyWithoutUserNestedInput
+    tirbeoIdentities?: TirbeoIdentityUncheckedUpdateManyWithoutUserNestedInput
+    staffRole?: StaffRoleUncheckedUpdateOneWithoutUserNestedInput
+    grantedRoles?: StaffRoleUncheckedUpdateManyWithoutGrantedByUserNestedInput
+    groupMemberships?: GroupMemberUncheckedUpdateManyWithoutUserNestedInput
+    groupAdditions?: GroupMemberUncheckedUpdateManyWithoutAddedByUserNestedInput
+    groupsCreated?: UserGroupUncheckedUpdateManyWithoutAddedByNestedInput
+    orgUnitsCreated?: OrgUnitUncheckedUpdateManyWithoutAddedByNestedInput
+    apiKeysCreated?: ApiKeyUncheckedUpdateManyWithoutCreatorNestedInput
+    apiKeysRevoked?: ApiKeyUncheckedUpdateManyWithoutRevokerNestedInput
+  }
+
+  export type UserCreateWithoutBehavioralIssuesInput = {
+    id?: string
+    username?: string | null
+    email: string
+    passwordHash?: string
+    status?: $Enums.UserStatusKind
+    isAdmin?: boolean
+    lastActiveAt?: Date | string | null
+    lastLoginAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    profile?: UserProfileCreateNestedOneWithoutUserInput
+    preferences?: UserPreferencesCreateNestedOneWithoutUserInput
+    emails?: UserEmailCreateNestedManyWithoutUserInput
+    phone?: UserPhoneCreateNestedOneWithoutUserInput
+    security?: UserSecurityCreateNestedOneWithoutUserInput
+    passkeys?: PasskeyCreateNestedManyWithoutUserInput
+    sessions?: UserSessionCreateNestedManyWithoutUserInput
+    devices?: UserDeviceCreateNestedManyWithoutUserInput
+    statusEvents?: UserStatusEventCreateNestedManyWithoutUserInput
+    deactivation?: UserDeactivationCreateNestedOneWithoutUserInput
+    deletionRequest?: UserDeletionRequestCreateNestedOneWithoutUserInput
+    restrictions?: UserRestrictionCreateNestedManyWithoutUserInput
+    appeals?: UserAppealCreateNestedManyWithoutUserInput
+    activityEvents?: ActivityEventCreateNestedManyWithoutUserInput
+    dataExportRequests?: DataExportRequestCreateNestedManyWithoutUserInput
+    notifications?: NotificationCreateNestedManyWithoutUserInput
+    logins?: UserLoginCreateNestedManyWithoutUserInput
+    emailJobs?: email_jobsCreateNestedManyWithoutUserInput
+    otps?: OtpCreateNestedManyWithoutUserInput
+    blockedRecords?: BlocklistCreateNestedManyWithoutUsersInput
+    securityEvents?: SecurityEventCreateNestedManyWithoutUserInput
+    pushSubscriptions?: PushSubscriptionCreateNestedManyWithoutUserInput
+    tipLogs?: UserTipLogCreateNestedManyWithoutUserInput
+    tirbeoIdentities?: TirbeoIdentityCreateNestedManyWithoutUserInput
+    staffRole?: StaffRoleCreateNestedOneWithoutUserInput
+    grantedRoles?: StaffRoleCreateNestedManyWithoutGrantedByUserInput
+    orgUnit?: OrgUnitCreateNestedOneWithoutUsersInput
+    groupMemberships?: GroupMemberCreateNestedManyWithoutUserInput
+    groupAdditions?: GroupMemberCreateNestedManyWithoutAddedByUserInput
+    groupsCreated?: UserGroupCreateNestedManyWithoutAddedByInput
+    orgUnitsCreated?: OrgUnitCreateNestedManyWithoutAddedByInput
+    apiKeysCreated?: ApiKeyCreateNestedManyWithoutCreatorInput
+    apiKeysRevoked?: ApiKeyCreateNestedManyWithoutRevokerInput
+  }
+
+  export type UserUncheckedCreateWithoutBehavioralIssuesInput = {
+    id?: string
+    username?: string | null
+    email: string
+    passwordHash?: string
+    status?: $Enums.UserStatusKind
+    isAdmin?: boolean
+    lastActiveAt?: Date | string | null
+    lastLoginAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    orgUnitId?: string | null
+    profile?: UserProfileUncheckedCreateNestedOneWithoutUserInput
+    preferences?: UserPreferencesUncheckedCreateNestedOneWithoutUserInput
+    emails?: UserEmailUncheckedCreateNestedManyWithoutUserInput
+    phone?: UserPhoneUncheckedCreateNestedOneWithoutUserInput
+    security?: UserSecurityUncheckedCreateNestedOneWithoutUserInput
+    passkeys?: PasskeyUncheckedCreateNestedManyWithoutUserInput
+    sessions?: UserSessionUncheckedCreateNestedManyWithoutUserInput
+    devices?: UserDeviceUncheckedCreateNestedManyWithoutUserInput
+    statusEvents?: UserStatusEventUncheckedCreateNestedManyWithoutUserInput
+    deactivation?: UserDeactivationUncheckedCreateNestedOneWithoutUserInput
+    deletionRequest?: UserDeletionRequestUncheckedCreateNestedOneWithoutUserInput
+    restrictions?: UserRestrictionUncheckedCreateNestedManyWithoutUserInput
+    appeals?: UserAppealUncheckedCreateNestedManyWithoutUserInput
+    activityEvents?: ActivityEventUncheckedCreateNestedManyWithoutUserInput
+    dataExportRequests?: DataExportRequestUncheckedCreateNestedManyWithoutUserInput
+    notifications?: NotificationUncheckedCreateNestedManyWithoutUserInput
+    logins?: UserLoginUncheckedCreateNestedManyWithoutUserInput
+    emailJobs?: email_jobsUncheckedCreateNestedManyWithoutUserInput
+    otps?: OtpUncheckedCreateNestedManyWithoutUserInput
+    blockedRecords?: BlocklistUncheckedCreateNestedManyWithoutUsersInput
+    securityEvents?: SecurityEventUncheckedCreateNestedManyWithoutUserInput
+    pushSubscriptions?: PushSubscriptionUncheckedCreateNestedManyWithoutUserInput
+    tipLogs?: UserTipLogUncheckedCreateNestedManyWithoutUserInput
+    tirbeoIdentities?: TirbeoIdentityUncheckedCreateNestedManyWithoutUserInput
+    staffRole?: StaffRoleUncheckedCreateNestedOneWithoutUserInput
+    grantedRoles?: StaffRoleUncheckedCreateNestedManyWithoutGrantedByUserInput
+    groupMemberships?: GroupMemberUncheckedCreateNestedManyWithoutUserInput
+    groupAdditions?: GroupMemberUncheckedCreateNestedManyWithoutAddedByUserInput
+    groupsCreated?: UserGroupUncheckedCreateNestedManyWithoutAddedByInput
+    orgUnitsCreated?: OrgUnitUncheckedCreateNestedManyWithoutAddedByInput
+    apiKeysCreated?: ApiKeyUncheckedCreateNestedManyWithoutCreatorInput
+    apiKeysRevoked?: ApiKeyUncheckedCreateNestedManyWithoutRevokerInput
+  }
+
+  export type UserCreateOrConnectWithoutBehavioralIssuesInput = {
+    where: UserWhereUniqueInput
+    create: XOR<UserCreateWithoutBehavioralIssuesInput, UserUncheckedCreateWithoutBehavioralIssuesInput>
+  }
+
+  export type UserUpsertWithoutBehavioralIssuesInput = {
+    update: XOR<UserUpdateWithoutBehavioralIssuesInput, UserUncheckedUpdateWithoutBehavioralIssuesInput>
+    create: XOR<UserCreateWithoutBehavioralIssuesInput, UserUncheckedCreateWithoutBehavioralIssuesInput>
+    where?: UserWhereInput
+  }
+
+  export type UserUpdateToOneWithWhereWithoutBehavioralIssuesInput = {
+    where?: UserWhereInput
+    data: XOR<UserUpdateWithoutBehavioralIssuesInput, UserUncheckedUpdateWithoutBehavioralIssuesInput>
+  }
+
+  export type UserUpdateWithoutBehavioralIssuesInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    username?: NullableStringFieldUpdateOperationsInput | string | null
+    email?: StringFieldUpdateOperationsInput | string
+    passwordHash?: StringFieldUpdateOperationsInput | string
+    status?: EnumUserStatusKindFieldUpdateOperationsInput | $Enums.UserStatusKind
+    isAdmin?: BoolFieldUpdateOperationsInput | boolean
+    lastActiveAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastLoginAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    profile?: UserProfileUpdateOneWithoutUserNestedInput
+    preferences?: UserPreferencesUpdateOneWithoutUserNestedInput
+    emails?: UserEmailUpdateManyWithoutUserNestedInput
+    phone?: UserPhoneUpdateOneWithoutUserNestedInput
+    security?: UserSecurityUpdateOneWithoutUserNestedInput
+    passkeys?: PasskeyUpdateManyWithoutUserNestedInput
+    sessions?: UserSessionUpdateManyWithoutUserNestedInput
+    devices?: UserDeviceUpdateManyWithoutUserNestedInput
+    statusEvents?: UserStatusEventUpdateManyWithoutUserNestedInput
+    deactivation?: UserDeactivationUpdateOneWithoutUserNestedInput
+    deletionRequest?: UserDeletionRequestUpdateOneWithoutUserNestedInput
+    restrictions?: UserRestrictionUpdateManyWithoutUserNestedInput
+    appeals?: UserAppealUpdateManyWithoutUserNestedInput
+    activityEvents?: ActivityEventUpdateManyWithoutUserNestedInput
+    dataExportRequests?: DataExportRequestUpdateManyWithoutUserNestedInput
+    notifications?: NotificationUpdateManyWithoutUserNestedInput
+    logins?: UserLoginUpdateManyWithoutUserNestedInput
+    emailJobs?: email_jobsUpdateManyWithoutUserNestedInput
+    otps?: OtpUpdateManyWithoutUserNestedInput
+    blockedRecords?: BlocklistUpdateManyWithoutUsersNestedInput
+    securityEvents?: SecurityEventUpdateManyWithoutUserNestedInput
+    pushSubscriptions?: PushSubscriptionUpdateManyWithoutUserNestedInput
+    tipLogs?: UserTipLogUpdateManyWithoutUserNestedInput
+    tirbeoIdentities?: TirbeoIdentityUpdateManyWithoutUserNestedInput
+    staffRole?: StaffRoleUpdateOneWithoutUserNestedInput
+    grantedRoles?: StaffRoleUpdateManyWithoutGrantedByUserNestedInput
+    orgUnit?: OrgUnitUpdateOneWithoutUsersNestedInput
+    groupMemberships?: GroupMemberUpdateManyWithoutUserNestedInput
+    groupAdditions?: GroupMemberUpdateManyWithoutAddedByUserNestedInput
+    groupsCreated?: UserGroupUpdateManyWithoutAddedByNestedInput
+    orgUnitsCreated?: OrgUnitUpdateManyWithoutAddedByNestedInput
+    apiKeysCreated?: ApiKeyUpdateManyWithoutCreatorNestedInput
+    apiKeysRevoked?: ApiKeyUpdateManyWithoutRevokerNestedInput
+  }
+
+  export type UserUncheckedUpdateWithoutBehavioralIssuesInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    username?: NullableStringFieldUpdateOperationsInput | string | null
+    email?: StringFieldUpdateOperationsInput | string
+    passwordHash?: StringFieldUpdateOperationsInput | string
+    status?: EnumUserStatusKindFieldUpdateOperationsInput | $Enums.UserStatusKind
+    isAdmin?: BoolFieldUpdateOperationsInput | boolean
+    lastActiveAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastLoginAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    orgUnitId?: NullableStringFieldUpdateOperationsInput | string | null
+    profile?: UserProfileUncheckedUpdateOneWithoutUserNestedInput
+    preferences?: UserPreferencesUncheckedUpdateOneWithoutUserNestedInput
+    emails?: UserEmailUncheckedUpdateManyWithoutUserNestedInput
+    phone?: UserPhoneUncheckedUpdateOneWithoutUserNestedInput
+    security?: UserSecurityUncheckedUpdateOneWithoutUserNestedInput
+    passkeys?: PasskeyUncheckedUpdateManyWithoutUserNestedInput
+    sessions?: UserSessionUncheckedUpdateManyWithoutUserNestedInput
+    devices?: UserDeviceUncheckedUpdateManyWithoutUserNestedInput
+    statusEvents?: UserStatusEventUncheckedUpdateManyWithoutUserNestedInput
+    deactivation?: UserDeactivationUncheckedUpdateOneWithoutUserNestedInput
+    deletionRequest?: UserDeletionRequestUncheckedUpdateOneWithoutUserNestedInput
+    restrictions?: UserRestrictionUncheckedUpdateManyWithoutUserNestedInput
+    appeals?: UserAppealUncheckedUpdateManyWithoutUserNestedInput
+    activityEvents?: ActivityEventUncheckedUpdateManyWithoutUserNestedInput
+    dataExportRequests?: DataExportRequestUncheckedUpdateManyWithoutUserNestedInput
+    notifications?: NotificationUncheckedUpdateManyWithoutUserNestedInput
+    logins?: UserLoginUncheckedUpdateManyWithoutUserNestedInput
+    emailJobs?: email_jobsUncheckedUpdateManyWithoutUserNestedInput
     otps?: OtpUncheckedUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUncheckedUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUncheckedUpdateManyWithoutUserNestedInput
@@ -66716,6 +70380,7 @@ export namespace Prisma {
     notifications?: NotificationCreateNestedManyWithoutUserInput
     logins?: UserLoginCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueCreateNestedManyWithoutUserInput
     otps?: OtpCreateNestedManyWithoutUserInput
     securityEvents?: SecurityEventCreateNestedManyWithoutUserInput
     pushSubscriptions?: PushSubscriptionCreateNestedManyWithoutUserInput
@@ -66762,6 +70427,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedCreateNestedManyWithoutUserInput
     logins?: UserLoginUncheckedCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsUncheckedCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueUncheckedCreateNestedManyWithoutUserInput
     otps?: OtpUncheckedCreateNestedManyWithoutUserInput
     securityEvents?: SecurityEventUncheckedCreateNestedManyWithoutUserInput
     pushSubscriptions?: PushSubscriptionUncheckedCreateNestedManyWithoutUserInput
@@ -66822,6 +70488,7 @@ export namespace Prisma {
     notifications?: NotificationUpdateManyWithoutUserNestedInput
     logins?: UserLoginUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUpdateManyWithoutUserNestedInput
     otps?: OtpUpdateManyWithoutUserNestedInput
     securityEvents?: SecurityEventUpdateManyWithoutUserNestedInput
     pushSubscriptions?: PushSubscriptionUpdateManyWithoutUserNestedInput
@@ -66868,6 +70535,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedUpdateManyWithoutUserNestedInput
     logins?: UserLoginUncheckedUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUncheckedUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUncheckedUpdateManyWithoutUserNestedInput
     otps?: OtpUncheckedUpdateManyWithoutUserNestedInput
     securityEvents?: SecurityEventUncheckedUpdateManyWithoutUserNestedInput
     pushSubscriptions?: PushSubscriptionUncheckedUpdateManyWithoutUserNestedInput
@@ -66912,6 +70580,7 @@ export namespace Prisma {
     notifications?: NotificationCreateNestedManyWithoutUserInput
     logins?: UserLoginCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueCreateNestedManyWithoutUserInput
     otps?: OtpCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistCreateNestedManyWithoutUsersInput
     pushSubscriptions?: PushSubscriptionCreateNestedManyWithoutUserInput
@@ -66958,6 +70627,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedCreateNestedManyWithoutUserInput
     logins?: UserLoginUncheckedCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsUncheckedCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueUncheckedCreateNestedManyWithoutUserInput
     otps?: OtpUncheckedCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistUncheckedCreateNestedManyWithoutUsersInput
     pushSubscriptions?: PushSubscriptionUncheckedCreateNestedManyWithoutUserInput
@@ -67018,6 +70688,7 @@ export namespace Prisma {
     notifications?: NotificationUpdateManyWithoutUserNestedInput
     logins?: UserLoginUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUpdateManyWithoutUserNestedInput
     otps?: OtpUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUpdateManyWithoutUsersNestedInput
     pushSubscriptions?: PushSubscriptionUpdateManyWithoutUserNestedInput
@@ -67064,6 +70735,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedUpdateManyWithoutUserNestedInput
     logins?: UserLoginUncheckedUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUncheckedUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUncheckedUpdateManyWithoutUserNestedInput
     otps?: OtpUncheckedUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUncheckedUpdateManyWithoutUsersNestedInput
     pushSubscriptions?: PushSubscriptionUncheckedUpdateManyWithoutUserNestedInput
@@ -67108,6 +70780,7 @@ export namespace Prisma {
     notifications?: NotificationCreateNestedManyWithoutUserInput
     logins?: UserLoginCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueCreateNestedManyWithoutUserInput
     otps?: OtpCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventCreateNestedManyWithoutUserInput
@@ -67154,6 +70827,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedCreateNestedManyWithoutUserInput
     logins?: UserLoginUncheckedCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsUncheckedCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueUncheckedCreateNestedManyWithoutUserInput
     otps?: OtpUncheckedCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistUncheckedCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventUncheckedCreateNestedManyWithoutUserInput
@@ -67214,6 +70888,7 @@ export namespace Prisma {
     notifications?: NotificationUpdateManyWithoutUserNestedInput
     logins?: UserLoginUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUpdateManyWithoutUserNestedInput
     otps?: OtpUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUpdateManyWithoutUserNestedInput
@@ -67260,6 +70935,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedUpdateManyWithoutUserNestedInput
     logins?: UserLoginUncheckedUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUncheckedUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUncheckedUpdateManyWithoutUserNestedInput
     otps?: OtpUncheckedUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUncheckedUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUncheckedUpdateManyWithoutUserNestedInput
@@ -67304,6 +70980,7 @@ export namespace Prisma {
     notifications?: NotificationCreateNestedManyWithoutUserInput
     logins?: UserLoginCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueCreateNestedManyWithoutUserInput
     otps?: OtpCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventCreateNestedManyWithoutUserInput
@@ -67350,6 +71027,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedCreateNestedManyWithoutUserInput
     logins?: UserLoginUncheckedCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsUncheckedCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueUncheckedCreateNestedManyWithoutUserInput
     otps?: OtpUncheckedCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistUncheckedCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventUncheckedCreateNestedManyWithoutUserInput
@@ -67410,6 +71088,7 @@ export namespace Prisma {
     notifications?: NotificationUpdateManyWithoutUserNestedInput
     logins?: UserLoginUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUpdateManyWithoutUserNestedInput
     otps?: OtpUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUpdateManyWithoutUserNestedInput
@@ -67456,6 +71135,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedUpdateManyWithoutUserNestedInput
     logins?: UserLoginUncheckedUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUncheckedUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUncheckedUpdateManyWithoutUserNestedInput
     otps?: OtpUncheckedUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUncheckedUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUncheckedUpdateManyWithoutUserNestedInput
@@ -67500,6 +71180,7 @@ export namespace Prisma {
     notifications?: NotificationCreateNestedManyWithoutUserInput
     logins?: UserLoginCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueCreateNestedManyWithoutUserInput
     otps?: OtpCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventCreateNestedManyWithoutUserInput
@@ -67546,6 +71227,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedCreateNestedManyWithoutUserInput
     logins?: UserLoginUncheckedCreateNestedManyWithoutUserInput
     emailJobs?: email_jobsUncheckedCreateNestedManyWithoutUserInput
+    behavioralIssues?: BehavioralIssueUncheckedCreateNestedManyWithoutUserInput
     otps?: OtpUncheckedCreateNestedManyWithoutUserInput
     blockedRecords?: BlocklistUncheckedCreateNestedManyWithoutUsersInput
     securityEvents?: SecurityEventUncheckedCreateNestedManyWithoutUserInput
@@ -67606,6 +71288,7 @@ export namespace Prisma {
     notifications?: NotificationUpdateManyWithoutUserNestedInput
     logins?: UserLoginUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUpdateManyWithoutUserNestedInput
     otps?: OtpUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUpdateManyWithoutUserNestedInput
@@ -67652,6 +71335,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedUpdateManyWithoutUserNestedInput
     logins?: UserLoginUncheckedUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUncheckedUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUncheckedUpdateManyWithoutUserNestedInput
     otps?: OtpUncheckedUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUncheckedUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUncheckedUpdateManyWithoutUserNestedInput
@@ -67810,6 +71494,22 @@ export namespace Prisma {
     processedAt?: Date | string | null
     sentAt?: Date | string | null
     createdAt?: Date | string
+  }
+
+  export type BehavioralIssueCreateManyUserInput = {
+    id?: string
+    issueKey: string
+    email: string
+    ruleId: string
+    status?: string
+    signals?: JsonNullValueInput | InputJsonValue
+    count?: number
+    firstSeenAt?: Date | string
+    lastSeenAt?: Date | string
+    notifiedAt?: Date | string | null
+    resolvedAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
   }
 
   export type OtpCreateManyUserInput = {
@@ -68375,6 +72075,54 @@ export namespace Prisma {
     processedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     sentAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type BehavioralIssueUpdateWithoutUserInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    issueKey?: StringFieldUpdateOperationsInput | string
+    email?: StringFieldUpdateOperationsInput | string
+    ruleId?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    signals?: JsonNullValueInput | InputJsonValue
+    count?: IntFieldUpdateOperationsInput | number
+    firstSeenAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    lastSeenAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    notifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    resolvedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type BehavioralIssueUncheckedUpdateWithoutUserInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    issueKey?: StringFieldUpdateOperationsInput | string
+    email?: StringFieldUpdateOperationsInput | string
+    ruleId?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    signals?: JsonNullValueInput | InputJsonValue
+    count?: IntFieldUpdateOperationsInput | number
+    firstSeenAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    lastSeenAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    notifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    resolvedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type BehavioralIssueUncheckedUpdateManyWithoutUserInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    issueKey?: StringFieldUpdateOperationsInput | string
+    email?: StringFieldUpdateOperationsInput | string
+    ruleId?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    signals?: JsonNullValueInput | InputJsonValue
+    count?: IntFieldUpdateOperationsInput | number
+    firstSeenAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    lastSeenAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    notifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    resolvedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
   export type OtpUpdateWithoutUserInput = {
@@ -68967,6 +72715,7 @@ export namespace Prisma {
     notifications?: NotificationUpdateManyWithoutUserNestedInput
     logins?: UserLoginUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUpdateManyWithoutUserNestedInput
     otps?: OtpUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUpdateManyWithoutUserNestedInput
@@ -69012,6 +72761,7 @@ export namespace Prisma {
     notifications?: NotificationUncheckedUpdateManyWithoutUserNestedInput
     logins?: UserLoginUncheckedUpdateManyWithoutUserNestedInput
     emailJobs?: email_jobsUncheckedUpdateManyWithoutUserNestedInput
+    behavioralIssues?: BehavioralIssueUncheckedUpdateManyWithoutUserNestedInput
     otps?: OtpUncheckedUpdateManyWithoutUserNestedInput
     blockedRecords?: BlocklistUncheckedUpdateManyWithoutUsersNestedInput
     securityEvents?: SecurityEventUncheckedUpdateManyWithoutUserNestedInput

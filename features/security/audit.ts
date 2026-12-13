@@ -1,5 +1,5 @@
 import { prisma } from '@/infrastructure/db/prisma';
-import type { Prisma } from '@prisma/client';
+import type { Prisma } from '@/generated/prisma';
 import { hasConsent } from '@/features/users/consent';
 import { sendToUserWs } from '@/infrastructure/realtime/ws-deliver';
 import { currentRequestOrigin } from '@/infrastructure/observability/requestContext';

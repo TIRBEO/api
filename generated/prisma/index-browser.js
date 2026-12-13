@@ -432,6 +432,40 @@ exports.Prisma.Email_jobsScalarFieldEnum = {
   createdAt: 'createdAt'
 };
 
+exports.Prisma.BehavioralJobScalarFieldEnum = {
+  id: 'id',
+  kind: 'kind',
+  dedupeKey: 'dedupeKey',
+  payload: 'payload',
+  status: 'status',
+  attempts: 'attempts',
+  maxAttempts: 'maxAttempts',
+  availableAt: 'availableAt',
+  lockedBy: 'lockedBy',
+  lockedAt: 'lockedAt',
+  lastError: 'lastError',
+  processedAt: 'processedAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.BehavioralIssueScalarFieldEnum = {
+  id: 'id',
+  issueKey: 'issueKey',
+  userId: 'userId',
+  email: 'email',
+  ruleId: 'ruleId',
+  status: 'status',
+  signals: 'signals',
+  count: 'count',
+  firstSeenAt: 'firstSeenAt',
+  lastSeenAt: 'lastSeenAt',
+  notifiedAt: 'notifiedAt',
+  resolvedAt: 'resolvedAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
 exports.Prisma.Email_deliveriesScalarFieldEnum = {
   id: 'id',
   jobId: 'jobId',
@@ -651,6 +685,8 @@ exports.Prisma.ModelName = {
   UserLogin: 'UserLogin',
   EmailTemplate: 'EmailTemplate',
   email_jobs: 'email_jobs',
+  BehavioralJob: 'BehavioralJob',
+  BehavioralIssue: 'BehavioralIssue',
   email_deliveries: 'email_deliveries',
   AppConfig: 'AppConfig',
   Blocklist: 'Blocklist',

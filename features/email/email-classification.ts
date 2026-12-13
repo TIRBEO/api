@@ -19,10 +19,21 @@ export const ESSENTIAL_TEMPLATES = new Set([
   'password_reset_link',
   'magic_link',
   'password_changed',
+  'email_changed',
   'welcome',
   // Security (compulsory — no unsubscribe)
   'login_alert',
   'suspicious_login',
+  // Engine 02 assistance (behavioral-email.ts): pattern-triggered help mail
+  // about the reader's own account activity, capped by its own frequency
+  // rules rather than an unsubscribe toggle.
+  'otp_assistance',
+  'login_assistance',
+  'password_reset_assistance',
+  'recovery_assistance',
+  'onboarding_assistance',
+  'security_activity_assistance',
+  'support_assistance',
   'two_factor_disabled',
   'two_factor_enabled',
   // Account

@@ -223,10 +223,8 @@ describeApps('the two clients ask the WORK questions in the same words', () => {
 
   it('the mirror above is still identical to the accounts app\'s copy', () => {
     const src = read('apps/accounts/src/lib/profile-fields.ts');
-    for (const k of WORK_KEYS) {
-      const f = WORK_FIELDS[k];
-      expect(src).toContain(`${k}: { label: '${f.label}', placeholder: '${f.placeholder}', wire: '${f.wire}', maxLength: ${f.maxLength} }`);
-    }
+    // Work details are not collected at signup, so only the gender list is
+    // mirrored in the accounts app.
     for (const g of GENDERS) expect(src).toContain(`'${g}'`);
   });
 

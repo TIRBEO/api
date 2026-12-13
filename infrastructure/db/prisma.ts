@@ -1,5 +1,5 @@
 import './ipv4-first';
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient } from '@/generated/prisma';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import { createBoundedIpv4Lookup, BoundedLookupSocket } from './bounded-lookup';
@@ -515,7 +515,7 @@ export const prisma: PrismaClient = isWorkersRuntime
         return typeof v === 'function' ? v.bind(p) : v;
       },
     })
-  : (() => { const x = initializePoolAndPrisma(); void x; return globalForPrisma.prisma!; })();
+  : await initializePoolAndPrisma().then(({ prisma: p }) => p);
 
 let prismaReady: Promise<PrismaClient> | null = null;
 

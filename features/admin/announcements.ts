@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '@/generated/prisma';
 import { prisma } from '@/infrastructure/db/prisma';
 import { escapeHtml } from '@/features/email/email';
 import { consumeGenericWindow } from '@/features/auth/verify-limits';

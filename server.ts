@@ -53,7 +53,7 @@ app.prepare().then(() => {
     process.exit(1);
   });
 
-  server.listen(port, () => {
+      server.listen(port, async () => {
     console.log(`> Next.js ready on http://${hostname}:${port}`);
 
     // Log pool status after warm-up (1s delay)
@@ -76,8 +76,8 @@ app.prepare().then(() => {
       console.log('[SERVER] SELF_HOSTED_JOBS=0 — periodic timers off, Cloudflare Queues drives /api/cron/run');
     } else {
       // ── Local / self-hosted: start periodic jobs ──
-      const { startPeriodicCleanup, startPeriodicSummaries, startPeriodicDeletionSweep, startPeriodicPushPrune, startPeriodicReactivation } = require('@/jobs/jobs');
-      const { startPeriodicTips } = require('@/features/users/tips');
+      const { startPeriodicCleanup, startPeriodicSummaries, startPeriodicDeletionSweep, startPeriodicPushPrune, startPeriodicReactivation } = await import('@/jobs/jobs');
+      const { startPeriodicTips } = await import('@/features/users/tips');
 
       startPeriodicCleanup();
       startPeriodicSummaries();
@@ -85,13 +85,20 @@ app.prepare().then(() => {
       startPeriodicPushPrune();
       startPeriodicTips();
       startPeriodicReactivation();
+      // Engine 02 queue worker: continuous, lock-claimed, backlog-safe.
+      try {
+        const { startBehavioralWorker } = await import('@/features/email/behavioral-worker');
+        startBehavioralWorker();
+      } catch (e: any) {
+        console.warn('[BEHAVIORAL WORKER] start skipped:', e?.message || e);
+      }
       // Email Brain is retired: its queue worker polled deleted tables
       // (email_jobs.dedupe_key, email_events) and spammed errors every tick.
       // Transactional + digest email still runs through features/email.
 
       // Query performance alerts
       try {
-        const { setupQueryAlerts } = require('@/infrastructure/observability/queryAlertSetup');
+        const { setupQueryAlerts } = await import('@/infrastructure/observability/queryAlertSetup');
         setupQueryAlerts();
       } catch (e: any) {
         console.warn('[QUERY-ALERT] Setup skipped:', e?.message || e);
@@ -100,7 +107,7 @@ app.prepare().then(() => {
       // WebSocket server
       if (wsPort && wsPort > 0) {
         try {
-          const { startWsServer } = require('@/infrastructure/realtime/ws/server');
+          const { startWsServer } = await import('@/infrastructure/realtime/ws/server');
           startWsServer(wsPort);
           console.log(`> WebSocket server ready on ws://${hostname}:${wsPort}`);
         } catch (e: any) {

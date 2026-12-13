@@ -62,6 +62,7 @@ model User {
   notifications   Notification[]
   logins          UserLogin[]
   emailJobs       email_jobs[]
+  behavioralIssues BehavioralIssue[]
   otps            Otp[]
   blockedRecords  Blocklist[]
   securityEvents     SecurityEvent[]
@@ -668,6 +669,62 @@ model email_jobs {
   @@index([status, createdAt], map: "idx_email_jobs_status")
   @@index([userId], map: "idx_email_jobs_user")
   @@map("email_jobs")
+}
+
+/**
+ * Engine 02 work queue (features/email/behavioral-worker.ts). One row per
+ * unit of background analysis/send work, claimed under a lease so any
+ * number of workers (in-process timer, cron trigger, standalone process)
+ * can run side by side. `dedupeKey` is unique only while work is active:
+ * completion clears it, so the same analysis can be queued again later.
+ */
+model BehavioralJob {
+  id          String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  kind        String
+  dedupeKey   String?  @unique @map("dedupe_key")
+  payload     Json     @default("{}")
+  status      String   @default("queued")
+  attempts    Int      @default(0)
+  maxAttempts Int      @default(5) @map("max_attempts")
+  availableAt DateTime @default(now()) @map("available_at") @db.Timestamptz(6)
+  lockedBy    String?  @map("locked_by")
+  lockedAt    DateTime? @map("locked_at") @db.Timestamptz(6)
+  lastError   String?  @map("last_error")
+  processedAt DateTime? @map("processed_at") @db.Timestamptz(6)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([status, availableAt], map: "idx_behavioral_jobs_due")
+  @@index([kind, status], map: "idx_behavioral_jobs_kind")
+  @@map("behavioral_jobs")
+}
+
+/**
+ * One row per (address, rule) behavioral problem. Opened on detection,
+ * notified on first send, resolved when the underlying issue clears —
+ * so an alert is one-time per issue and reopens cleanly if it recurs.
+ */
+model BehavioralIssue {
+  id          String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  issueKey    String   @unique @map("issue_key")
+  userId      String?  @map("user_id")
+  email       String
+  ruleId      String   @map("rule_id")
+  status      String   @default("open")
+  signals     Json     @default("{}")
+  count       Int      @default(0)
+  firstSeenAt DateTime @default(now()) @map("first_seen_at") @db.Timestamptz(6)
+  lastSeenAt  DateTime @default(now()) @updatedAt @map("last_seen_at") @db.Timestamptz(6)
+  notifiedAt  DateTime? @map("notified_at") @db.Timestamptz(6)
+  resolvedAt  DateTime? @map("resolved_at") @db.Timestamptz(6)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([status, lastSeenAt], map: "idx_behavioral_issues_status")
+  @@index([userId], map: "idx_behavioral_issues_user")
+  @@map("behavioral_issues")
 }
 
 model email_deliveries {

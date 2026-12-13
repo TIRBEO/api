@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '@/generated/prisma';
 import { prisma } from '@/infrastructure/db/prisma';
 import { requirePermission } from '@/features/auth/http-guards';
 import { grantStaffRole, revokeStaffRole, StaffGuardError } from '@/features/auth/staff';

@@ -1,5 +1,5 @@
 import { prisma } from '@/infrastructure/db/prisma';
-import type { Prisma } from '@prisma/client';
+import type { Prisma } from '@/generated/prisma';
 import { serializableWrite } from '@/infrastructure/db/serializable-write';
 import { generateOtpCode } from '@/features/auth/otp';
 import { hashOtpCode, verifyOtpCode as verifyOtpHash } from '@/features/auth/password';

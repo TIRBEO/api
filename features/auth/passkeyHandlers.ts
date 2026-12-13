@@ -227,7 +227,7 @@ export async function passkeyRegisterOptionsHandler(request: NextRequest) {
     return res;
   } catch (err: any) {
     console.error('[PASSKEY REGISTER OPTIONS] Error:', err?.message || err, err?.stack);
-    return jsonError('Failed to generate registration options: ' + (err?.message || 'unknown error'), 500, request);
+    return jsonError('Failed to generate registration options.', 500, request);
   }
 }
 
@@ -546,7 +546,7 @@ export async function passkeyAuthVerifyHandler(request: NextRequest) {
   } catch (err: any) {
     console.error('[PASSKEY AUTH VERIFY]', err?.message || err);
     logSecurityEvent({ request, eventType: 'auth.passkey_login_failed', severity: 'warning', details: { reason: 'verify_exception', detail: String(err?.message || '').slice(0, 200) } }).catch(() => {});
-    return jsonError('Failed to verify authentication: ' + (err?.message || 'unknown error'), 500, request);
+    return jsonError('Failed to verify authentication.', 500, request);
   }
 }
 

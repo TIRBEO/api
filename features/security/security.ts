@@ -1,5 +1,5 @@
 import { prisma } from '@/infrastructure/db/prisma';
-import type { Prisma } from '@prisma/client';
+import type { Prisma } from '@/generated/prisma';
 import { getAdminBaseUrl } from '@/config/app-urls';
 import { getRedis } from '@/features/auth/redis';
 import { sendTemplateEmail } from '@/features/email/email';

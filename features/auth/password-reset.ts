@@ -69,7 +69,22 @@ async function sendInline(
   const { sendTemplateEmail } = await import('@/features/email/email');
   try {
     const result = await sendTemplateEmail(to, templateName, variables);
-    if (!result.success) console.error(`[${logTag}] Email send failed: ${result.error}`);
+    if (result.success) return result;
+
+    // Local development has no mail provider, and a reset flow that dies at
+    // the send step cannot be tested. Print the mail to the console instead
+    // and let the flow finish. Strictly non-production and strictly when no
+    // provider is configured: production must keep failing loudly.
+    const noProvider = !process.env.RESEND_API_KEY && !process.env.BREVO_API_KEY && !process.env.SMTP_HOST;
+    if (process.env.NODE_ENV !== 'production' && noProvider) {
+      console.warn(`[${logTag}] DEV mail sink — nothing was sent. to=${to} template=${templateName}`);
+      for (const [key, value] of Object.entries(variables)) {
+        console.warn(`[${logTag}] DEV   ${key} = ${value}`);
+      }
+      return { success: true };
+    }
+
+    console.error(`[${logTag}] Email send failed: ${result.error}`);
     return result;
   } catch (err: any) {
     console.error(`[${logTag}] Email send threw:`, err?.message || err);

@@ -21,6 +21,8 @@ export type JobName =
   | 'push_prune'
   | 'reactivation'
   | 'tips'
+  | 'behavioral_email_sweep'
+  | 'behavioral_ai_scan'
   | 'cdn_purge';
 
 // How often each job is allowed to run (ms)
@@ -33,6 +35,8 @@ const JOB_INTERVALS: Record<JobName, number> = {
   push_prune:        23 * 3600_000,  // daily
   reactivation:      23 * 3600_000,  // ~daily
   tips:              23 * 3600_000,  // ~daily
+  behavioral_email_sweep: 23 * 3600_000,  // ~daily — incomplete journeys + repeated errors
+  behavioral_ai_scan: 55 * 60_000,      // hourly — AI scan of recent activity (any host: cron, request gate, or worker)
   cdn_purge:         23 * 3600_000,  // ~daily — CDN trash + self-destruct sweep
 };
 
@@ -201,6 +205,15 @@ export const JOB_DEFS: [JobName, () => Promise<void>][] = [
   ['tips', async () => {
     const m = await import('@/features/users/tips');
     await m.runAutoTipsSweep();
+  }],
+  ['behavioral_email_sweep', async () => {
+    const { runIncompleteJourneySweep } = await import('@/features/email/behavioral-email');
+    await runIncompleteJourneySweep(50);
+  }],
+  ['behavioral_ai_scan', async () => {
+    const { runRecentActivitySweep, runAiBehavioralScan } = await import('@/features/email/behavioral-email');
+    await runRecentActivitySweep(50);
+    await runAiBehavioralScan();
   }],
 ];
 

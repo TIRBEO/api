@@ -7,6 +7,6 @@ export default defineConfig({
     environment: 'node',
   },
   resolve: {
-    alias: [{ find: '@/', replacement: path.resolve(__dirname, './') + '/' }],
+    alias: [{ find: /^@\/(.*)$/, replacement: path.resolve(__dirname, './') + '/$1' }],
   },
 });

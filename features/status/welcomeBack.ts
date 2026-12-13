@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import type { UserStatusKind } from '@prisma/client';
+import type { UserStatusKind } from '@/generated/prisma';
 import { prisma } from '@/infrastructure/db/prisma';
 import { getSession } from '@/features/auth/http-guards';
 import { jsonUnauthorized } from '@/shared/response';

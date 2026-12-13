@@ -17,7 +17,7 @@ const nextConfig = {
   allowedDevOrigins: ['192.168.1.123', 'localhost'],
   // No `typescript.ignoreBuildErrors` — it was `true` here, which let red
   // builds ship; `next build` typechecking is the gate.
-  serverExternalPackages: ['ioredis', 'argon2', '@prisma/client', '@prisma/adapter-pg', 'pg'],
+  serverExternalPackages: ['ioredis', '@prisma/adapter-pg', 'pg'],
   // The /u/* and /share-file/* rewrites that used to sit here aimed at
   // /api/cdn/**, which no longer exists: files are stored in R2 (or the
   // database) and handed back as their own URL, so nothing on this origin

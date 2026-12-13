@@ -1,15 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/features/auth/http-guards';
-import { subscribeToPush, isPushConfigured, getVapidPublicKey } from '@/infrastructure/push/push-notifications';
+import { subscribeToPush, subscribeFcmToken, isPushConfigured, getVapidPublicKey, getPushProviders } from '@/infrastructure/push/push-notifications';
+import { fcmWebConfig } from '@/infrastructure/push/fcm';
 import { isSafeExternalUrl } from '@/infrastructure/push/endpoint-guard';
 
 export const runtime = 'nodejs';
 
 export async function GET() {
   try {
+    const providers = getPushProviders();
     return NextResponse.json({
       configured: isPushConfigured(),
+      // `publicKey` is kept for existing web-push clients.
       publicKey: getVapidPublicKey(),
+      providers,
+      // Firebase web config the client needs to call getToken().
+      fcm: providers.fcm ? fcmWebConfig() : null,
     });
   } catch {
     return NextResponse.json({ error: 'Failed to check push config' }, { status: 500 });
@@ -33,6 +39,16 @@ export async function POST(request: NextRequest) {
     }
 
     const body: any = await request.json();
+
+    // FCM device token path: { fcmToken } or { token }. This is the free
+    // Firebase channel and needs no endpoint or VAPID keys.
+    const fcmToken = body?.fcmToken || body?.token;
+    if (fcmToken) {
+      const userAgent = request.headers.get('user-agent') || undefined;
+      const registered = await subscribeFcmToken(session.userId, String(fcmToken), userAgent);
+      return NextResponse.json({ ok: true, provider: 'fcm', subscription: { id: registered.id } });
+    }
+
     // Accept both { endpoint, p256dh, auth } and the standard
     // PushSubscriptionJSON { endpoint, keys: { p256dh, auth } } shape.
     const keys = body?.keys || body || {};
@@ -59,7 +75,7 @@ export async function POST(request: NextRequest) {
       userAgent
     );
 
-    return NextResponse.json({ ok: true, subscription: { id: subscription.id } });
+    return NextResponse.json({ ok: true, provider: 'web_push', subscription: { id: subscription.id } });
   } catch (err: any) {
     console.error('[PUSH] Subscribe error:', err?.message || err);
     return NextResponse.json({ error: 'Failed to subscribe' }, { status: 500 });

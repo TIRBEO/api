@@ -3,10 +3,10 @@
   "version": "0.0.1",
   "private": true,
   "scripts": {
-    "dev": "NODE_ENV=development NODE_OPTIONS='--no-deprecation --dns-result-order=ipv4first' npx tsx --env-file=.env.local server.ts",
+    "dev": "NODE_ENV=development NODE_OPTIONS='--no-deprecation --dns-result-order=ipv4first' npx tsx --env-file=.env server.ts",
     "build": "npm run check:emails && prisma generate && next build --webpack",
     "check:emails": "tsx scripts/check-email-templates.ts",
-    "start": "node server.js",
+    "start": "tsx server.ts",
     "lint": "eslint .",
     "db:push": "prisma db push",
     "db:generate": "prisma generate",
@@ -19,20 +19,21 @@
     "scratch:setup": "npm run scratch:up && npm run scratch:env && npm run scratch:push && npm run scratch:seed",
     "scratch:dev": "NODE_ENV=development NEXT_DIST_DIR=.next-scratch PORT=3100 WS_PORT=3101 NODE_OPTIONS='--no-deprecation --dns-result-order=ipv4first' tsx --env-file=.env.scratch server.ts",
     "seed:defaults": "tsx scripts/seed-defaults.ts",
+    "firestore:backfill": "tsx --env-file=.env scripts/firestore-backfill.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "dev:vinext": "vite dev",
-    "build:vinext": "vite build"
+    "build:vinext": "vite build",
+    "worker:behavioral": "node scripts/behavioral-worker.mjs",
+    "worker:behavioral:once": "node scripts/behavioral-worker.mjs --once"
   },
   "dependencies": {
-    "@nestjs/common": "^12.3.2",
-    "@nestjs/core": "^12.3.2",
-    "@nestjs/platform-express": "^12.3.2",
+    "@noble/hashes": "^2.5.0",
     "@prisma/adapter-pg": "^7.9.1",
     "@prisma/client": "7.10.1",
     "@simplewebauthn/server": "^13.3.2",
-    "argon2": "0.45.1",
+    "agentmail": "^0.5.58",
     "date-fns": "4.4.0",
     "ioredis": "6.0.0",
     "jose": "6.2.6",
@@ -42,14 +43,13 @@
     "pg": "^8.22.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
-    "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.2",
     "web-push": "^3.6.4",
     "ws": "^8.21.1",
     "zod": "4.4.3"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "1.66.0",
+    "argon2": "0.45.1",
     "@eslint/js": "^9.39.5",
     "@types/express": "^5.0.6",
     "@types/node": "26.1.2",
@@ -67,7 +67,8 @@
     "vinext": "1.4.0",
     "vite": "8.3.5",
     "vitest": "^4.1.12",
-    "wrangler": "^4.156.0"
+    "wrangler": "^4.156.0",
+    "std-env": "^4.0.0-rc.1"
   },
   "engines": {
     "node": ">=20"

@@ -1,5 +1,10 @@
-// ═══ PUSH NOTIFICATIONS (Web Push / VAPID) — DB-backed with in-memory fallback ═══
+// ═══ PUSH NOTIFICATIONS — FCM (free) with Web Push / VAPID fallback ═══
+// Two providers share one table: a row whose `endpoint` starts with `fcm:` is
+// a Firebase Cloud Messaging device token; anything else is a Web Push
+// subscription. FCM is free with no credit card, so it is preferred when
+// configured, and VAPID keeps working untouched when it is not.
 import { isSafePushEndpointAtSendTime } from '@/infrastructure/push/endpoint-guard';
+import { FCM_PREFIX, isFcmConfigured, isFcmToken, sendFcmToTokens, toFcmToken } from '@/infrastructure/push/fcm';
 
 const PUBLIC_KEY = process.env.VAPID_PUBLIC_KEY || process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || '';
 const PRIVATE_KEY = process.env.VAPID_PRIVATE_KEY || '';
@@ -32,8 +37,12 @@ function getAppUrl(path: string): string {
   return `${base}${path.startsWith('/') ? path : `/${path}`}`;
 }
 
-export function isPushConfigured(): boolean { return configured; }
+export function isPushConfigured(): boolean { return configured || isFcmConfigured(); }
+export function isVapidConfigured(): boolean { return configured; }
 export function getVapidPublicKey(): string | null { return configured ? PUBLIC_KEY : null; }
+export function getPushProviders(): { fcm: boolean; webPush: boolean } {
+  return { fcm: isFcmConfigured(), webPush: configured };
+}
 
 async function getPrisma() {
   try { const { prisma } = await import('@/infrastructure/db/prisma'); return prisma; } catch { return null; }
@@ -97,6 +106,47 @@ export async function subscribeToPush(userId: string, subscription: { endpoint: 
   return { id };
 }
 
+/**
+ * Register a browser FCM token. Stored in `endpoint` as `fcm:<token>` so the
+ * existing table, prefs gate and pruning job keep working unchanged.
+ */
+export async function subscribeFcmToken(userId: string, token: string, userAgent?: string) {
+  if (!token || token.length < 20) throw new Error('Missing FCM token');
+  if (!isFcmConfigured()) throw new Error('Firebase Cloud Messaging not configured');
+
+  try {
+    const { loadNotificationPrefs } = await import('@/features/notifications/notifications');
+    const prefs = await loadNotificationPrefs(userId);
+    if (prefs.push === false) throw new Error('Push notifications are turned off in your notification settings');
+  } catch (err: any) {
+    if (err?.message?.includes('turned off')) throw err;
+  }
+
+  const endpoint = `${FCM_PREFIX}${toFcmToken(token)}`;
+  const prisma = await getPrisma();
+  if (prisma && (prisma as any).pushSubscription) {
+    try {
+      const rec = await (prisma as any).pushSubscription.upsert({
+        where: { endpoint },
+        update: { userId, userAgent: userAgent || null, lastUsedAt: new Date() },
+        create: { userId, endpoint, p256dh: '', auth: '', userAgent: userAgent || null },
+      });
+      return { id: rec.id, provider: 'fcm' as const };
+    } catch (e: any) {
+      console.error('[PUSH] FCM token upsert failed, using memory:', e.message);
+    }
+  }
+  const now = new Date();
+  const existing = memByEndpoint.get(endpoint);
+  if (existing) {
+    existing.userId = userId; existing.lastUsedAt = now; existing.userAgent = userAgent || null;
+    return { id: existing.id, provider: 'fcm' as const };
+  }
+  const id = memMakeId();
+  memByEndpoint.set(endpoint, { id, userId, endpoint, p256dh: '', auth: '', userAgent: userAgent || null, createdAt: now, lastUsedAt: now });
+  return { id, provider: 'fcm' as const };
+}
+
 export async function unsubscribeFromPush(userId: string, endpoint: string) {
   const prisma = await getPrisma();
   if (prisma && (prisma as any).pushSubscription) {
@@ -108,7 +158,7 @@ export async function unsubscribeFromPush(userId: string, endpoint: string) {
 }
 
 export async function sendPushNotification(userIdOrSubscription: string | { endpoint: string; p256dh: string; auth: string }, payload?: { title: string; body?: string; icon?: string; url?: string; tag?: string }): Promise<{ sent: number; failed: number }> {
-  if (!configured) return { sent: 0, failed: 0 };
+  if (!isPushConfigured()) return { sent: 0, failed: 0 };
   let subs: { endpoint: string; p256dh: string; auth: string; id?: string }[];
   if (typeof userIdOrSubscription === 'string') {
     // The push switch in notification settings is the gate — the same prefs
@@ -129,9 +179,50 @@ export async function sendPushNotification(userIdOrSubscription: string | { endp
     subs = [userIdOrSubscription];
   }
   if (subs.length === 0) return { sent: 0, failed: 0 };
-  const webpush = require('web-push');
+
   let sent = 0, failed = 0;
-  await Promise.all(subs.map(async (sub) => {
+
+  // ── FCM leg (free tier, no credit card) ──
+  const fcmSubs = subs.filter((s) => isFcmToken(s.endpoint));
+  if (fcmSubs.length > 0 && isFcmConfigured()) {
+    const url = payload?.url ? getAppUrl(payload.url) : getAppUrl('/settings/notifications');
+    const fcm = await sendFcmToTokens(fcmSubs.map((s) => s.endpoint), {
+      title: payload?.title || 'Tirbeo',
+      body: payload?.body || '',
+      icon: payload?.icon || getAppUrl('/icons/notification.png'),
+      url,
+      tag: payload?.tag || 'tirbeo-notification',
+    });
+    sent += fcm.sent;
+    failed += fcm.failed;
+    if (fcm.sent > 0) {
+      const prisma = await getPrisma();
+      for (const sub of fcmSubs) {
+        if (prisma && (prisma as any).pushSubscription && sub.id) {
+          try { await (prisma as any).pushSubscription.update({ where: { id: sub.id }, data: { lastUsedAt: new Date() } }); } catch {}
+        } else {
+          const mem = memByEndpoint.get(sub.endpoint);
+          if (mem) mem.lastUsedAt = new Date();
+        }
+      }
+    }
+    // Dead tokens are deleted so they are not retried forever.
+    for (const dead of fcm.invalidTokens) {
+      const prisma = await getPrisma();
+      if (prisma && (prisma as any).pushSubscription) {
+        try { await (prisma as any).pushSubscription.deleteMany({ where: { endpoint: `${FCM_PREFIX}${dead}` } }); } catch {}
+      }
+      memByEndpoint.delete(`${FCM_PREFIX}${dead}`);
+    }
+  }
+
+  // ── Web Push / VAPID leg (kept as a fallback) ──
+  let webpush: any = null;
+  if (configured) { try { webpush = require('web-push'); } catch { webpush = null; } }
+  if (!webpush) return { sent, failed };
+  const vapidSubs = subs.filter((s) => !isFcmToken(s.endpoint));
+  if (vapidSubs.length === 0) return { sent, failed };
+  await Promise.all(vapidSubs.map(async (sub) => {
     try {
       if (!(await isSafePushEndpointAtSendTime(sub.endpoint))) {
         failed++;

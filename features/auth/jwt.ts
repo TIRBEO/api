@@ -369,3 +369,25 @@ export async function verifyConsentToken(token: string): Promise<string | null> 
     return null;
   }
 }
+
+// ── Email proof (10 min, purpose: 'email-proof') ──
+// Issued by /api/auth/email-exists after an address is confirmed. The send
+// endpoints read it back so a request can only target the address that was
+// checked on the page before it, not one typed into a later field.
+export async function signEmailProof(email: string): Promise<string> {
+  return new SignJWT({ email: email.toLowerCase(), purpose: 'email-proof' })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setIssuedAt()
+    .setExpirationTime('10m')
+    .sign(getSecret());
+}
+
+export async function verifyEmailProof(token: string): Promise<string | null> {
+  try {
+    const { payload } = await jwtVerify(token, getSecret(), { algorithms: ['HS256'] });
+    if (payload.purpose !== 'email-proof' || typeof payload.email !== 'string') return null;
+    return payload.email.toLowerCase();
+  } catch {
+    return null;
+  }
+}

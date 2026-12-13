@@ -170,12 +170,10 @@ function hash32(input: string): number {
 /**
  * When this account's next tip is allowed to go out.
  *
- * The sweep runs on a clock, and "an account gets mail at the same minute every
- * time" is a signature people notice. So each account gets its own spacing AND
- * its own minute and hour, drawn from the account id plus the moment the last
- * tip went out — which means the time changes with every send rather than
- * repeating forever. Deterministic per pair, so a restart mid-sweep does not
- * move the goalposts and send twice.
+ * Tips are NOT activity-triggered: AI may decide any time that a missing
+ * protection is worth one mail. The only hard rules are spacing (3–21 days,
+ * jittered per account so the send minute/hour moves each time) and the
+ * tip log (one unsent tip at a time, stop when fixed). No time-of-day gate.
  */
 function nextTipDueAt(userId: string, lastSentAt: number, createdAt: Date | null): number {
   const anchor = lastSentAt || (createdAt ? new Date(createdAt).getTime() + DAY : 0);
@@ -230,19 +228,46 @@ export async function sendNextTipForUser(userId: string): Promise<boolean> {
     const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true, profile: { select: { name: true } } } });
     if (!user?.email) return false;
 
-    const { sendTemplateEmail } = await import('@/features/email/email');
+    const { sendEmail } = await import('@/features/email/email');
     const { getDashboardBaseUrl } = await import('@/config/app-urls');
     const { primaryEmailForUser } = await import('@/features/notifications/notifications');
     // The mailbox the person reads, when the account has one — a tip mailed to
     // a login handle is a tip nobody sees.
     const to = (await primaryEmailForUser(userId).catch(() => null)) || user.email;
-    const result = await sendTemplateEmail(to, 'security_tip', {
-      name: user.profile?.name || to,
-      tipTitle: tip.title,
-      tipBody: tip.body,
-      actionUrl: `${getDashboardBaseUrl()}${tip.path}`,
-      actionLabel: tip.actionLabel,
-    }, { userId }).catch(() => ({ success: false }));
+    // Fully autonomous content: AI writes subject and body for every tip.
+    // No fixed-template send. If AI is off or fails, hold: nothing is
+    // logged as sent and no fixed mail goes out. The next sweep retries.
+    // Facts sent to AI are only the tip topic and its link, never secrets.
+    const { isEmailAiConfigured, generateEmailCopy } = await import('@/features/email/email-ai');
+    if (!isEmailAiConfigured()) return false;
+    const actionUrl = `${getDashboardBaseUrl()}${tip.path}`;
+    let copy;
+    try {
+      copy = await generateEmailCopy({
+        task: 'generate', effort: 'cheap',
+        event: `account tip ${tip.id}`,
+        instruction: [
+          'Write a short, friendly account tip email.',
+          'Use only these facts:', JSON.stringify({ topic: tip.title, detail: tip.body, actionUrl, actionLabel: tip.actionLabel }),
+          'Include one button block labeled with the action label.',
+          'Never ask for a password or a code. Keep one clear next step.',
+        ].join(' '),
+      });
+    } catch (e) {
+      const { isRateLimitedError } = await import('@/features/email/email-ai');
+      if (isRateLimitedError(e)) throw e;
+      return false;
+    }
+    const { renderEmailCopy } = await import('@/features/email/email-render-copy');
+    const rendered = renderEmailCopy(
+      { subject: copy.subject, blocks: copy.blocks },
+      { tone: 'brand', actionUrl, unsubscribeUrl: '', logo: '' },
+    );
+    const result = await sendEmail(to, rendered.subject, rendered.html, {
+      templateName: 'security_tip',
+      userId,
+      metadata: { tipId: tip.id, aiGenerated: true },
+    }).catch(() => ({ success: false } as any));
     if (!result.success) return false;
 
     await prisma.userTipLog.create({ data: { userId, tipId: tip.id } }).catch(() => {});
@@ -250,6 +275,8 @@ export async function sendNextTipForUser(userId: string): Promise<boolean> {
     return true;
   } catch (err: any) {
     console.error('[TIPS] sendNextTipForUser failed:', err?.message);
+    const { isRateLimitedError } = await import('@/features/email/email-ai').catch(() => ({ isRateLimitedError: () => false } as any));
+    if (isRateLimitedError(err)) throw err;
     return false;
   }
 }

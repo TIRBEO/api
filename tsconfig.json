@@ -38,7 +38,6 @@
     ".next-scratch/dev/types/**/*.ts"
   ],
   "exclude": [
-    "node_modules",
-    "nest"
+    "node_modules"
   ]
 }

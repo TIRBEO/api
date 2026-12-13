@@ -1,5 +1,5 @@
 import { prisma } from '@/infrastructure/db/prisma';
-import type { Prisma } from '@prisma/client';
+import type { Prisma } from '@/generated/prisma';
 
 /**
  * One read-modify-write pass over a JSON column, serialised.

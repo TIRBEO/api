@@ -130,14 +130,59 @@ function faultSignature(raw: string): string {
  * If the DB is unreachable the fault can't be recorded; we still return a
  * stable shape (deterministic group + random tail) rather than nothing.
  */
-export async function systemFaultRef(rawSignature: string, userId?: string): Promise<string> {
+export interface FaultContext {
+  /** Which door the fault came through, e.g. an OAuth provider or a route. */
+  provider?: string;
+  /** Short machine reason, e.g. 'not_configured', 'state_validation'. */
+  reason?: string;
+  /** Request path, so the admin ledger can group by endpoint. */
+  path?: string;
+  method?: string;
+  ip?: string;
+  userAgent?: string;
+  /** Anything else worth keeping; escaped into metadata as-is. */
+  extra?: Record<string, unknown>;
+}
+
+/** How long one incident lasts before a repeat counts as a new one. */
+const FAULT_WINDOW_MS = 24 * 60 * 60 * 1000;
+/** Upper bound on cached incidents, so a scan storm cannot grow memory. */
+const FAULT_CACHE_MAX = 1000;
+
+/** code per (signature, account) — repeats cost no database work at all. */
+const faultCache = new Map<string, { code: string; at: number }>();
+/** One database round trip per incident even under a burst of failures. */
+const faultInFlight = new Map<string, Promise<string>>();
+
+function cacheFault(sig: string, userId: string | undefined, code: string): void {
+  const key = `${sig}|${userId || ''}`;
+  if (faultCache.size >= FAULT_CACHE_MAX) {
+    // Map keeps insertion order: drop the oldest quarter and reset their stamps.
+    const drop = Math.ceil(FAULT_CACHE_MAX / 4);
+    let i = 0;
+    for (const k of faultCache.keys()) { faultCache.delete(k); if (++i >= drop) break; }
+  }
+  faultCache.set(key, { code, at: Date.now() });
+}
+
+export async function systemFaultRef(rawSignature: string, userId?: string, context: FaultContext = {}): Promise<string> {
   const sig = faultSignature(rawSignature);
   const g1 = (fnv1a(`fault:${sig}:${userId || ''}`) & 0xffff).toString(16).padStart(4, '0');
   const g2 = (fnv1a(`fault:${sig}:${userId || ''}`, 0x9e3779b9) & 0xffff).toString(16).padStart(4, '0');
   const group = `${g1}-${g2}`;
-  try {
+  const key = `${sig}|${userId || ''}`;
+
+  // Fast path: this process already answered this exact fault.
+  const cached = faultCache.get(key);
+  if (cached && Date.now() - cached.at < FAULT_WINDOW_MS) return cached.code;
+
+  // A burst of identical failures shares one write instead of racing into many.
+  const pending = faultInFlight.get(key);
+  if (pending) return pending;
+
+  const work = (async () => {
     const { prisma } = await import('@/infrastructure/db/prisma');
-    const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const since = new Date(Date.now() - FAULT_WINDOW_MS);
     const recent = await prisma.activityEvent.findFirst({
       where: {
         kind: 'system.error',
@@ -152,11 +197,30 @@ export async function systemFaultRef(rawSignature: string, userId?: string): Pro
       orderBy: { createdAt: 'desc' },
       select: { metadata: true } });
     const stored = (recent?.metadata as Record<string, unknown> | null)?.refCode;
-    if (typeof stored === 'string' && stored.trim()) return stored.trim();
+    if (typeof stored === 'string' && stored.trim()) {
+      cacheFault(sig, userId, stored.trim());
+      return stored.trim();
+    }
     // The two deterministic groups carry the fault's identity (same ongoing
     // failure → same prefix); eight fresh random hex per incident make the
     // full code a standard xxxx-xxxx-xxxx-xxxx with 32 unpredictable bits.
     const code = group16(`${group.replace(/-/g, '')}${randomHex(8)}`);
+    const now = new Date().toISOString();
+    const metadata = {
+      refCode: code,
+      signature: sig,
+      group,
+      // One row per incident: admins read these fields, not a trail of copies.
+      occurrences: 1,
+      firstSeenAt: now,
+      ...(userId ? { userId } : {}),
+      ...(context.provider ? { provider: context.provider } : {}),
+      ...(context.reason ? { reason: context.reason } : {}),
+      ...(context.path ? { path: context.path } : {}),
+      ...(context.method ? { method: context.method } : {}),
+      ...(context.ip ? { ip: context.ip } : {}),
+      ...(context.userAgent ? { userAgent: context.userAgent.slice(0, 300) } : {}),
+      ...(context.extra || {}) };
     await prisma.activityEvent.create({
       data: {
         userId: userId ?? null,   // the account the fault happened TO, so the ledger shows it on their side
@@ -164,9 +228,16 @@ export async function systemFaultRef(rawSignature: string, userId?: string): Pro
         title: `System fault ${code}`,
         detail: rawSignature.slice(0, 500),
         severity: 'error',
-        metadata: { refCode: code, signature: sig, group, ...(userId ? { userId } : {}) } as never } });
+        metadata: metadata as never } });
+    cacheFault(sig, userId, code);
     return code;
+  })().finally(() => { faultInFlight.delete(key); });
+
+  faultInFlight.set(key, work);
+  try {
+    return await work;
   } catch {
+    // No row was written: do not cache, so the next request tries again.
     return group16(`${group.replace(/-/g, '')}${randomHex(8)}`);
   }
 }

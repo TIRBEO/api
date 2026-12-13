@@ -60,8 +60,6 @@ const KEEP = new Set([
   'ADMIN_SEED_EMAIL',
   'TIRBEO_LOGO_URL',
   'OPENROUTER_DEFAULT_MODEL',
-  'REALTIME_SFU_NAME',
-  'TURN_NAME',
   'WS_PORT',
 ]);
 
@@ -91,17 +89,12 @@ const REWRITE = {
   NEXT_PUBLIC_APP_DOMAIN: 'localhost',
   NEXT_PUBLIC_COOKIE_DOMAIN: '',
   NEXT_PUBLIC_DASHBOARD_URL: 'http://localhost:4000',
-  NEXT_PUBLIC_ADMIN_URL: 'http://localhost:4000',
   ADMIN_URL: 'http://localhost:4000',
   ACCOUNTS_URL: 'http://localhost:3000',
-  NEXT_PUBLIC_SUPABASE_URL: '',
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: '',
-  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: '',
   SUPABASE_URL: '',
   SUPABASE_ANON_KEY: '',
   TURNSTILE_SITE_KEY: '',
   NEXT_PUBLIC_TURNSTILE_SITE_KEY: '',
-  CAPTCHA_WIDGET_SITE_KEY: '',
 };
 
 /** Parse KEY=value lines without evaluating anything in the file. */

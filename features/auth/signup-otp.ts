@@ -56,6 +56,28 @@ async function registerFailedAttempt(otpId: string) {
   await prisma.otp.deleteMany({ where: { id: otpId, attempts: { gte: MAX_OTP_ATTEMPTS } } }).catch(() => {});
 }
 
+export async function otpAttemptsLeft(email: string): Promise<number | null> {
+  const otp = await prisma.otp.findFirst({
+    where: { kind: OTP_TYPE_SIGNUP, address: email.toLowerCase() },
+    orderBy: { createdAt: 'desc' },
+  });
+  if (!otp) return null;
+  if (otp.expiresAt < new Date()) {
+    // Past its 15-minute life: sweep it so no later check can resurrect it.
+    await prisma.otp.delete({ where: { id: otp.id } }).catch(() => {});
+    return null;
+  }
+  const left = MAX_OTP_ATTEMPTS - (otp.attempts ?? 0);
+  return left > 0 ? left : null;
+}
+
+/* A live-but-wrong code still has tries left; anything else (timed out,
+   used up, or already replaced) is simply expired. */
+export function wrongCodeMessage(left: number | null): string {
+  if (left == null) return 'That code has expired. Request a new code.';
+  return `That code is not right. ${left} attempt${left === 1 ? '' : 's'} left before it expires.`;
+}
+
 export async function verifySignupOtp(email: string, code: string): Promise<boolean> {
   const otp = await findLiveOtp(email);
   if (!otp) return false;

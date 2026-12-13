@@ -11,7 +11,7 @@ import { NextRequest } from 'next/server';
 
 const db = vi.hoisted(() => ({
   orgUnit: {
-    findUnique: vi.fn(async () => null as any),
+    findUnique: vi.fn(async (_a?: any) => null as any),
     findFirst: vi.fn(async () => null as any),
     findMany: vi.fn(async () => [] as any[]),
     create: vi.fn(async (a: any) => ({ id: 'u-new', createdAt: new Date(), updatedAt: new Date(), parent: null, ...a.data })),

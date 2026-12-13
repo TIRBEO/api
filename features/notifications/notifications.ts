@@ -1,5 +1,5 @@
 import { prisma } from '@/infrastructure/db/prisma';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '@/generated/prisma';
 import { sendTemplateEmail, escapeHtml } from '@/features/email/email';
 import { sendToUserWs } from '@/infrastructure/realtime/ws-deliver';
 import { isInQuietHours } from '@/features/email/emailPrefs';
@@ -247,6 +247,24 @@ export async function createNotification(input: CreateNotifInput) {
     const { pusherNotifyUser } = await import('@/infrastructure/realtime/pusher-deliver');
     pusherNotifyUser(targetUserId, 'notification', notifData);
   } catch { /* pusher lib unavailable — ws delivery already sent */ }
+
+  // Firebase Realtime Database mirror (free Spark plan). Same event at
+  // /users/{id}/lastEvent so a client that lost the socket can catch up
+  // without polling the API. No-op unless FIREBASE_* is configured.
+  void import('@/infrastructure/realtime/rtdb-deliver')
+    .then((m) => m.rtdbNotifyUser(targetUserId, { type: 'notification', data: notifData, notificationId: notif.id }))
+    .catch(() => {});
+
+  // Firestore dual-write (stage 1 of the database shift). Off by default; set
+  // FIREBASE_FIRESTORE_MIRROR=true to measure the free Spark quota on real
+  // traffic. Postgres stays the source of truth.
+  void import('@/infrastructure/firestore/notification-mirror')
+    .then((m) => m.mirrorNotification({
+      id: notif.id, userId: notif.userId, type: notif.type, title: notif.title,
+      body: notif.body, icon: input.icon || null, link: notif.link,
+      isRead: notif.isRead, metadata: notif.metadata, createdAt: notif.createdAt,
+    }))
+    .catch(() => {});
 
   // Bust the notifications list cache so polling clients see it immediately.
   // Per-user only — never clear the global cache.

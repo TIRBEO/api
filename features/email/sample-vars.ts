@@ -65,12 +65,15 @@ const PLAIN_VALUES: Record<string, string> = {
   username: 'johndoe',
   primaryEmail: 'john@example.com',
   recoveryEmail: 'backup@example.com',
+  previousEmail: 'old@example.com',
+  newEmail: 'john@example.com',
 
   otp: '482913',
   lifetimeMinutes: '10',
   password: 'correct-horse-battery-staple',
 
   count: '5',
+  incompleteItem: 'profile setup',
   reason: 'Possible spam content',
 
   periodLabel: '19–25 Aug 2026',
@@ -85,6 +88,7 @@ const PLAIN_VALUES: Record<string, string> = {
   actionUrl: `${URL}/settings/security`,
   tipTitle: 'Enable two-step authentication',
   tipBody: 'Add a second step to sign-in and lock out account takeover.',
+  onboardingBody: 'Completing this step helps friends find you and keeps your account easier to recover. It only takes a moment in settings.',
 
   statusType: 'suspended for 7 days',
   suspendedUntil: '3 Mar 2026, 09:00 UTC',

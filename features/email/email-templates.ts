@@ -204,7 +204,7 @@ const safetyNote = (): string =>
 /* Shell                                                                       */
 /* -------------------------------------------------------------------------- */
 
-type MailOpts = {
+export type MailOpts = {
   title: string;
   /** One line under the headline. May contain markup. */
   sub?: string;
@@ -256,12 +256,15 @@ const TEMPLATE_TONES: Record<string, Tone> = {
   password_reset_link: 'otp', account_recovery: 'warning',
   delete_account_otp: 'security',
 
-  password_changed: 'success', two_factor_enabled: 'success',
+  password_changed: 'success', email_changed: 'success', two_factor_enabled: 'success',
   suspicious_login: 'security', login_alert: 'security',
   account_suspended: 'security', account_deleted: 'security', admin_alert: 'security',
   // A sanction ending is good news and is worn that way: the same decision that
   // arrived under a red band arrives back under a green one.
   account_reinstated: 'success',
+  otp_assistance: 'warning', password_reset_assistance: 'warning', recovery_assistance: 'warning',
+  login_assistance: 'security', onboarding_assistance: 'brand',
+  security_activity_assistance: 'security', support_assistance: 'support',
   two_factor_disabled: 'warning', security_tip: 'warning',
   maintenance_notification: 'warning',
   account_deactivated: 'info', admin_test: 'info',
@@ -379,6 +382,17 @@ ${blocks.join('\n')}
 /* -------------------------------------------------------------------------- */
 /* Templates                                                                   */
 /* -------------------------------------------------------------------------- */
+
+/**
+ * The shell itself, for mail whose words did not come from this catalogue.
+ *
+ * AI-written copy has to look exactly like a built-in mail — same card, same
+ * band, same footer — or the reader learns to trust one sender and not the
+ * other. So the generator reuses this instead of writing a second frame.
+ */
+export function mailShell(logo: string, opts: MailOpts): string {
+  return mail(logo, opts);
+}
 
 function t(subject: string, opts: MailOpts, logo: string, name: string): EmailTemplate {
   return { subject, html: mail(logo, { ...opts, tone: TEMPLATE_TONES[name] ?? 'info' }) };
@@ -512,6 +526,19 @@ export const EMAIL_TEMPLATES: Record<string, (logo: string, name: string) => Ema
       ],
     }, logo, name),
 
+  email_changed: (logo, name) =>
+    t('Your Tirbeo email address was changed', {
+      title: 'Your email address was changed',
+      sub: 'Hello {{name}}, the email address on your account is now {{newEmail}}.',
+      preheader: 'If that wasn’t you, secure your account now.',
+      blocks: [
+        para(`Sign-in mail and account notices now go to {{newEmail}} instead of {{previousEmail}}.`),
+        para('If you made this change, nothing further is needed. If you did not, someone else may hold your account — change your password, review your sessions, and contact support from the address on your account.'),
+        btn(`${DASHBOARD_URL()}/settings/security`, 'Secure my account'),
+        btnGhost(SESSIONS_URL(), 'Review active sessions'),
+      ],
+    }, logo, name),
+
   suspicious_login: (logo, name) =>
     t('New sign-in to your Tirbeo account — was that you?', {
       title: 'New sign-in from an unfamiliar device',
@@ -608,6 +635,97 @@ export const EMAIL_TEMPLATES: Record<string, (logo: string, name: string) => Ema
         para(`${link(`${WORKSPACE_URL()}/settings/security`, 'Two-step verification')} is the setting that matters most. With it on, signing in from a device Tirbeo has not seen before asks for a one-time code from your authenticator app as well as your password, so a stolen password is no longer enough to get in. It takes about a minute to set up, and you will need an authenticator app on your phone.`),
         para(`The rest of the settings page is straightforward: every device currently signed in to your account, a log of what changed and when, a downloadable copy of your data, and the option to close the account. All of it works without contacting anyone, and account closure starts a 30-day period in which you can change your mind by signing back in.`),
         para(`If any of it does not behave as described, write to ${mailto(SUPPORT_EMAIL, 'our support address')} from the email address on your account and we will sort it out.`),
+      ],
+    }, logo, name),
+
+  /* Engine 02 assistance mail: sent only after a repeated, unresolved pattern
+     (see features/email/behavioral-email.ts). Wording stays careful — a
+     pattern is noticed, never accused. */
+  otp_assistance: (logo, name) =>
+    t('Having trouble verifying your account?', {
+      title: 'Having trouble verifying?',
+      sub: 'Hello {{name}}, we noticed you have requested several verification codes recently but have not finished verifying your account yet.',
+      preheader: 'Use the newest code — older ones stop working when a new one is sent.',
+      blocks: [
+        para('If codes are landing in spam, mark Tirbeo as not spam. Always use the most recent code: requesting a new one replaces the previous one.'),
+        btn('{{actionUrl}}', 'Continue verification'),
+        note('Did not request these codes? Ignore them — nobody can get in without a code, and you can secure your account from sign-in settings.'),
+        safetyNote(),
+      ],
+    }, logo, name),
+
+  login_assistance: (logo, name) =>
+    t('Having trouble signing in?', {
+      title: 'Having trouble signing in?',
+      sub: 'Hello {{name}}, we noticed several unsuccessful sign-in attempts on your account recently.',
+      preheader: 'If these were not you, review your account security.',
+      blocks: [
+        para('If you have forgotten your password, you can reset it securely below. If you did not make these attempts, change your password and review your active sessions.'),
+        btn('{{actionUrl}}', 'Reset password'),
+        btnGhost(SESSIONS_URL(), 'Review active sessions'),
+        safetyNote(),
+      ],
+    }, logo, name),
+
+  password_reset_assistance: (logo, name) =>
+    t('Still having trouble resetting your password?', {
+      title: 'Still having trouble resetting?',
+      sub: 'Hello {{name}}, we noticed you requested password reset help several times but the reset has not been completed yet.',
+      preheader: 'Each reset link works once and expires in 15 minutes.',
+      blocks: [
+        para('Request a fresh link and use it as soon as it arrives — links expire after 15 minutes and only the newest one works.'),
+        btn('{{actionUrl}}', 'Request a new reset link'),
+        note('Your password has not changed. If these requests were not from you, no action is needed.'),
+        safetyNote(),
+      ],
+    }, logo, name),
+
+  recovery_assistance: (logo, name) =>
+    t('Need help recovering your account?', {
+      title: 'Need help recovering your account?',
+      sub: 'Hello {{name}}, we noticed repeated recovery attempts on your account that have not completed yet.',
+      preheader: 'Work through recovery one step at a time — each link works once.',
+      blocks: [
+        para('Start again from sign-in and use the newest recovery link or code. If recovery keeps failing, contact support from an address you control and we will help you back in.'),
+        btn('{{actionUrl}}', 'Try account recovery'),
+        safetyNote(),
+      ],
+    }, logo, name),
+
+  onboarding_assistance: (logo, name) =>
+    t('Finish setting up your Tirbeo account', {
+      title: 'One quick step to finish',
+      sub: 'We saved where you stopped. One part is still unfinished: {{incompleteItem}}.',
+      preheader: 'Finish {{incompleteItem}} — it takes a moment.',
+      blocks: [
+        para('{{onboardingBody}}'),
+        btn('{{actionUrl}}', '{{actionLabel}}'),
+        note('No rush and nothing is locked — your account works as-is until you finish.'),
+      ],
+    }, logo, name),
+
+  security_activity_assistance: (logo, name) =>
+    t('We noticed unusual activity on your account', {
+      title: 'Unusual activity noticed',
+      sub: 'Hello {{name}}, we noticed unusual activity on your account recently.',
+      preheader: 'Review recent activity and secure your account if it was not you.',
+      blocks: [
+        para('The pattern can mean unfamiliar sign-ins, repeated security changes, or recovery attempts that did not finish. Review your sessions and recent security activity, and change your password if anything looks wrong.'),
+        btn('{{actionUrl}}', 'Review account security'),
+        btnGhost(SESSIONS_URL(), 'Review active sessions'),
+        safetyNote(),
+      ],
+    }, logo, name),
+
+  support_assistance: (logo, name) =>
+    t('We are here if you need a hand', {
+      title: 'Need a hand?',
+      sub: 'Hello {{name}}, we noticed you have run into the same problem a few times recently.',
+      preheader: 'Tell us where it gets stuck and we will help you finish.',
+      blocks: [
+        para('Reply to this email or reach support from the app and tell us what you were trying to do and where it stopped. A screenshot helps, but words are enough to start.'),
+        btn('{{actionUrl}}', 'Contact support'),
+        safetyNote(),
       ],
     }, logo, name),
 

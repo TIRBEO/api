@@ -1,5 +1,5 @@
 import { prisma } from '@/infrastructure/db/prisma';
-import type { UserStatusKind } from '@prisma/client';
+import type { UserStatusKind } from '@/generated/prisma';
 import { TIRBEO_MAIL_DOMAIN, isValidTirbeoUsername, parseTirbeoIdentifier, tirbeoEmailFor } from './tirbeo-domain';
 
 // The domain, the handle pattern and the pure parsers live in
