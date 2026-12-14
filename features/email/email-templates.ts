@@ -14,8 +14,12 @@ import {
   MUTED,
   PAGE,
   PLATE,
+  SUCCESS,
+  SUPPORT,
   TEXT,
   TEXT_2,
+  WARN,
+  WELCOME,
 } from '@/features/email/email-theme';
 
 /**
@@ -215,6 +219,10 @@ export type MailOpts = {
   preheader?: string;
   /** The visual family of this mail. Absent means `info`. */
   tone?: Tone;
+  /** Header shape the AI picked: strong colour band, or a quiet plain header. */
+  hero?: 'band' | 'plain';
+  /** Tighten the paragraph spacing for short notices. */
+  density?: 'compact' | 'normal';
 };
 
 /* -------------------------------------------------------------------------- */
@@ -225,23 +233,22 @@ export type Tone =
   | 'otp' | 'security' | 'warning' | 'success' | 'info' | 'brand' | 'welcome' | 'support';
 
 /**
- * What the mail is, in one colour and one word.
- *
- * The band is deliberately restrained: Tirbeo blue for anything that asks for
- * action or carries a code, red only where an account is genuinely at risk, and
- * a neutral graphite for informational mail. Decorative per-family hues (the old
- * purple/indigo/teal/green/orange) are gone — the headline text says what the
- * mail is about; the band only signals severity. Every band holds white type.
+ * What the mail is, in one colour and one word — the band follows the
+ * need, never one colour for everything:
+ * blue for codes and brand actions, red only where an account is at
+ * risk, orange for "look at this" warnings, teal for finished-well
+ * confirmations, green for human conversations, indigo for the welcome,
+ * graphite for neutral notices. Every band holds white type.
  */
 const TONE_BAND: Record<Tone, string> = {
   otp: BTN,
   security: DANGER,
-  warning: INFO,
-  success: INFO,
+  warning: WARN,
+  success: SUCCESS,
   info: INFO,
   brand: BTN,
-  welcome: BTN,
-  support: BTN,
+  welcome: WELCOME,
+  support: SUPPORT,
 };
 
 /** Every template's family, resolved by name at render time so no template
@@ -271,6 +278,7 @@ const TEMPLATE_TONES: Record<string, Tone> = {
 
   welcome: 'welcome',
   product_update: 'brand', reactivation: 'brand',
+  reactivation_month: 'warning', reactivation_year: 'info',
   tirbeo_account_onboarding: 'brand',
 
   notification_digest: 'info', weekly_summary: 'info',
@@ -356,10 +364,12 @@ function mail(logo: string, opts: MailOpts): string {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${PAGE}" style="background:${PAGE};border-collapse:collapse">
 <tr><td class="mail-wrap" align="center" style="padding:34px 12px">
 <table role="presentation" class="mail-card" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="${CARD}" style="width:100%;max-width:600px;background:${CARD};border:1px solid ${EDGE};border-radius:8px;border-collapse:separate;box-shadow:0 1px 2px rgba(60,64,67,0.10),0 2px 6px 1px rgba(60,64,67,0.05)">
-<tr><td class="mail-band" align="left" bgcolor="${band}" style="background:${band};background-color:${band};padding:28px 32px;border-radius:8px 8px 0 0">
-<div class="mail-band-title" style="font-size:26px;line-height:34px;font-weight:bold;color:#FFFFFF">${title}</div>
+<tr><td class="mail-band" align="left" ${opts.hero === 'plain'
+  ? `style="padding:28px 32px 18px;border-top:3px solid ${band};border-radius:8px 8px 0 0"`
+  : `bgcolor="${band}" style="background:${band};background-color:${band};padding:28px 32px;border-radius:8px 8px 0 0"`}>
+<div class="mail-band-title" style="font-size:${opts.hero === 'plain' ? '24px' : '26px'};line-height:34px;font-weight:bold;color:${opts.hero === 'plain' ? TEXT : '#FFFFFF'}">${title}</div>
 </td></tr>
-<tr><td class="mail-body" align="left" style="padding:28px 32px 30px">
+<tr><td class="mail-body" align="left" style="padding:${opts.density === 'compact' ? '22px 32px 24px' : '28px 32px 30px'}">
 ${sub ? `<p style="margin:0 0 18px;font-size:15px;line-height:26px;color:${TEXT_2}">${sub}</p>` : ''}
 ${blocks.join('\n')}
 <p style="margin:28px 0 0;font-size:15px;line-height:24px;color:${TEXT}">Sincerely yours,</p>
@@ -545,13 +555,20 @@ export const EMAIL_TEMPLATES: Record<string, (logo: string, name: string) => Ema
       sub: 'Hello {{name}}, your Tirbeo account was signed in to from a device we have not seen before.',
       preheader: 'If that wasn’t you, change your password now.',
       blocks: [
-        para(`It happened {{loginTime}} on {{device}}, from {{ipAddress}}. Nothing else on your account was touched.`),
+        para(`It happened {{loginTime}} on {{device}}, from {{ipAddress}}, reaching Tirbeo from {{location}}. Nothing else on your account was touched — no settings changed, no password reset, and no mail sent from your account.`),
+        para('In the last 24 hours we also recorded {{count}} unsuccessful sign-in attempts on this account before this sign-in succeeded. That pattern is worth a look even when everything turns out fine: it can be a forgotten password or an expired session, or someone trying passwords that do not belong to them. We cannot tell which from here — only you can, which is why this mail exists.'),
+        para('A quick check takes about a minute and closes the question either way: open your active sessions below, remove anything you do not recognize, and confirm two-step verification is on. If everything looks familiar, that is the end of it.'),
+        callout(
+          'If this was you',
+          'Nothing further is needed. This mail is informational, and it will not repeat for this device — we alert once per new device, never on every sign-in. New devices also have to prove they hold your email through a one-time code before a session is issued.',
+        ),
         callout(
           "If this wasn't you",
-          'Change your password right away and end the sessions you do not recognise. Anyone holding this session can read and change everything on your account.',
+          'Act now, in this order: change your password first, then turn on two-step verification if it is off, then end the sessions you do not recognize. Anyone holding this session can read and change everything on your account until those steps are done — changing the password alone does not end sessions another person already holds.',
         ),
         btn(SESSIONS_URL(), 'Review my sessions'),
-        note('Was it you? Nothing to do — this mail is informational, and it will not repeat for this device.'),
+        btnGhost(`${DASHBOARD_URL()}/settings/security`, 'Secure my account'),
+        note('Tirbeo will never ask for your password or a sign-in code by email. If anything above looks unfamiliar and you are unsure what to do, reply to this email from the address on your account and support will help you lock the account down.'),
       ],
     }, logo, name),
 
@@ -603,12 +620,14 @@ export const EMAIL_TEMPLATES: Record<string, (logo: string, name: string) => Ema
   security_tip: (logo, name) =>
     t('{{tipTitle}}', {
       title: '{{tipTitle}}',
-      sub: 'Hello {{name}}, one security setting on your account is not turned on yet.',
-      preheader: 'A single change that makes your account harder to break into.',
+      sub: 'Hello {{name}}, {{tipIntro}}',
+      preheader: 'One email with every protection your account has not set up yet.',
       blocks: [
-        para('{{tipBody}}'),
-        btn('{{actionUrl}}', '{{actionLabel}}'),
-        note('We send one tip at a time, picked from what your account does not have set up yet.'),
+        /* Every missing protection in one letter, built by the tips engine.
+           One tip per mail meant a new account could receive several mails in
+           a day; one list is kinder and says the same thing. */
+        '{{tipsHtml}}',
+        note('We send at most one of these emails every few days, and only about settings that are still missing.'),
       ],
     }, logo, name),
 
@@ -647,8 +666,10 @@ export const EMAIL_TEMPLATES: Record<string, (logo: string, name: string) => Ema
       sub: 'Hello {{name}}, we noticed you have requested several verification codes recently but have not finished verifying your account yet.',
       preheader: 'Use the newest code — older ones stop working when a new one is sent.',
       blocks: [
-        para('If codes are landing in spam, mark Tirbeo as not spam. Always use the most recent code: requesting a new one replaces the previous one.'),
+        para('You requested {{count}} verification codes recently, and none of them completed verification. Codes expire after 15 minutes, so an older code will not work even if it looks right.'),
+        para('A few things usually fix this: check your spam folder and mark Tirbeo mail as not spam, copy the newest code exactly as shown (spaces count), and wait for the resend timer to finish before requesting again. Requesting a new code replaces the previous one, so always use the most recent email.'),
         btn('{{actionUrl}}', 'Continue verification'),
+        callout('Still stuck?', 'Reply to this email or reach support from the app and tell us the address you are verifying. We can check delivery from our side without asking for any code.'),
         note('Did not request these codes? Ignore them — nobody can get in without a code, and you can secure your account from sign-in settings.'),
         safetyNote(),
       ],
@@ -660,7 +681,11 @@ export const EMAIL_TEMPLATES: Record<string, (logo: string, name: string) => Ema
       sub: 'Hello {{name}}, we noticed several unsuccessful sign-in attempts on your account recently.',
       preheader: 'If these were not you, review your account security.',
       blocks: [
-        para('If you have forgotten your password, you can reset it securely below. If you did not make these attempts, change your password and review your active sessions.'),
+        para('We recorded {{count}} unsuccessful sign-in attempts on your account recently, and a successful sign-in followed some of them. That sequence most often means a mistyped password, an autofill still holding an old password after a change, or an expired session — but we would rather check in whenever the pattern stacks up than stay silent and be wrong.'),
+        para('If the password keeps failing, the fastest fix is usually: stop retrying with the saved one, request a fresh reset from the button below, and set a new password you are not using anywhere else. Retrying the same wrong password locks nothing, but it also teaches you nothing — a clean reset ends the guessing.'),
+        callout('If this was you', 'No action is needed beyond that. Nothing on your account was changed by these attempts, and your password has not been reset by us. New devices still have to prove they hold your email through a one-time code before a session is issued.'),
+        callout('If this was not you', 'Treat it as urgent, in this order: change your password, turn on two-step verification if it is off, then end any sessions you do not recognize. Anyone holding your password can sign in until all three are done — changing the password alone does not end sessions someone else already holds.'),
+        para('If you are still locked out after resetting, or anything in your recent activity looks unfamiliar, reply to this email from an address you control and tell us what you see. Support can verify you other ways and get you back in — we will never ask for your password or a sign-in code.'),
         btn('{{actionUrl}}', 'Reset password'),
         btnGhost(SESSIONS_URL(), 'Review active sessions'),
         safetyNote(),
@@ -673,9 +698,10 @@ export const EMAIL_TEMPLATES: Record<string, (logo: string, name: string) => Ema
       sub: 'Hello {{name}}, we noticed you requested password reset help several times but the reset has not been completed yet.',
       preheader: 'Each reset link works once and expires in 15 minutes.',
       blocks: [
-        para('Request a fresh link and use it as soon as it arrives — links expire after 15 minutes and only the newest one works.'),
+        para('You asked for reset help {{count}} times recently without finishing. That usually means the link expired before it was opened, or it landed in spam — both are easy to fix.'),
+        para('Request one fresh link, open it within 15 minutes, and choose a new password you do not reuse elsewhere. Only the newest link works; older ones stop as soon as a new one is sent. If you use a recovery email, check that inbox as well as your sign-in address.'),
         btn('{{actionUrl}}', 'Request a new reset link'),
-        note('Your password has not changed. If these requests were not from you, no action is needed.'),
+        callout('If these were not you', 'Nothing has changed and your password is still yours. You can ignore every reset mail — but if requests keep arriving, change your password from settings when you next sign in.'),
         safetyNote(),
       ],
     }, logo, name),
@@ -686,8 +712,10 @@ export const EMAIL_TEMPLATES: Record<string, (logo: string, name: string) => Ema
       sub: 'Hello {{name}}, we noticed repeated recovery attempts on your account that have not completed yet.',
       preheader: 'Work through recovery one step at a time — each link works once.',
       blocks: [
-        para('Start again from sign-in and use the newest recovery link or code. If recovery keeps failing, contact support from an address you control and we will help you back in.'),
+        para('Recovery only works in order: start it fresh, use the newest link or code within its window, and finish in one sitting. Old links stop working as soon as a new one is issued, which is the most common reason recovery feels stuck.'),
+        para('If a step keeps failing — an expired code, a link that will not open, a recovery address you no longer control — stop retrying and contact support from an address you control. We can verify you other ways and get you back in safely.'),
         btn('{{actionUrl}}', 'Try account recovery'),
+        callout('Protect the account meanwhile', 'Do not share codes with anyone claiming to help. Tirbeo support will never ask for your password or a verification code.'),
         safetyNote(),
       ],
     }, logo, name),
@@ -699,8 +727,9 @@ export const EMAIL_TEMPLATES: Record<string, (logo: string, name: string) => Ema
       preheader: 'Finish {{incompleteItem}} — it takes a moment.',
       blocks: [
         para('{{onboardingBody}}'),
+        para('Nothing is locked and there is no deadline — your account works exactly as it is. Finishing this step simply removes the last gap: the unfinished part can be the difference between getting straight back in with a verification code and going through recovery when you need help most.'),
         btn('{{actionUrl}}', '{{actionLabel}}'),
-        note('No rush and nothing is locked — your account works as-is until you finish.'),
+        note('No rush and nothing is locked — your account works as-is until you finish. If you already finished this step since we last looked, ignore this mail; it was already on its way.'),
       ],
     }, logo, name),
 
@@ -710,7 +739,11 @@ export const EMAIL_TEMPLATES: Record<string, (logo: string, name: string) => Ema
       sub: 'Hello {{name}}, we noticed unusual activity on your account recently.',
       preheader: 'Review recent activity and secure your account if it was not you.',
       blocks: [
-        para('The pattern can mean unfamiliar sign-ins, repeated security changes, or recovery attempts that did not finish. Review your sessions and recent security activity, and change your password if anything looks wrong.'),
+        para('We recorded {{count}} risk signals on your account recently — for example sign-ins from unfamiliar devices or places, repeated security changes in a short span, recovery attempts that did not finish, or a run of failed attempts followed by a success.'),
+        para('One signal alone is usually nothing: a new phone, a changed password, a VPN hop. Several together are worth a two-minute check, which is why you are getting this mail rather than silence. Nothing on your account was changed by us because of this pattern, and no one has been locked out — this is a heads-up, not a freeze.'),
+        callout('If this was you', 'No action is needed if you recognize every sign-in and change. Reviewing your active sessions and recent activity once still closes the question, and confirming two-step verification is on makes the next odd pattern much less likely.'),
+        callout('If this was not you', 'Act in this order: change your password, turn on two-step verification if it is off, then end the sessions and devices you do not recognize. Anyone who already holds a session keeps it until you end it, so the sessions step matters as much as the password.'),
+        para('If anything looks unfamiliar and you are not sure what to do next, reply to this email from the address on your account. Support will help you lock the account down and can verify you other ways — we will never ask for your password or a sign-in code.'),
         btn('{{actionUrl}}', 'Review account security'),
         btnGhost(SESSIONS_URL(), 'Review active sessions'),
         safetyNote(),
@@ -723,7 +756,9 @@ export const EMAIL_TEMPLATES: Record<string, (logo: string, name: string) => Ema
       sub: 'Hello {{name}}, we noticed you have run into the same problem a few times recently.',
       preheader: 'Tell us where it gets stuck and we will help you finish.',
       blocks: [
-        para('Reply to this email or reach support from the app and tell us what you were trying to do and where it stopped. A screenshot helps, but words are enough to start.'),
+        para('Reply to this email or reach support from the app and tell us what you were trying to do and where it stopped: which page, what you pressed, and what the screen said. A screenshot helps, but plain words are enough to start.'),
+        para('Nothing is locked and your account was not changed because of this — the repeated attempts simply suggest the same step kept failing. If a code or link is involved, always use the newest one: requesting a fresh one replaces the previous, and older ones stop working.'),
+        para('We answer from the address on your account and will never ask for your password or a sign-in code. If we need to verify you another way, we will say exactly how and why.'),
         btn('{{actionUrl}}', 'Contact support'),
         safetyNote(),
       ],
@@ -766,15 +801,46 @@ export const EMAIL_TEMPLATES: Record<string, (logo: string, name: string) => Ema
       ],
     }, logo, name),
 
+  /* Offline milestones: ONE mail per mark (1 week, 1 month, 1 year),
+     enforced by the claim table in jobs/jobs.ts — never a weekly repeat.
+     Each wears its own band: gentle blue at a week, orange at a month,
+     quiet graphite at a year. */
   reactivation: (logo, name) =>
     t('Your Tirbeo account is unchanged', {
       title: 'Your account is unchanged',
       sub: `Hello {{name}}, it has been {{daysSince}} days since your last visit. Everything is where you left it.`,
       preheader: 'Nothing was deleted, and no setting was changed.',
       blocks: [
-        raw('{{activitySummary}}'),
+        para('A quiet week is no occasion — people simply get busy. Your account, settings, and everything you saved are exactly as you left them: nothing was deleted, nothing expired, and no one else has been making changes in your name while you were away.'),
+        para('Whenever you are ready, signing back in takes a minute. If you have forgotten your password in the meantime, the reset link on the sign-in page will walk you through it, and a new device will simply ask for a one-time code from your email like always.'),
         btn('{{dashboardUrl}}', 'Open my account'),
-        note('You can turn reminders like this off under Settings &rarr; Emails.'),
+        note('This is a one-time check-in for your first week away — if you stay offline longer, the next word from us comes at one month, and not before. You can turn reminders like these off under Settings → Emails.'),
+      ],
+    }, logo, name),
+
+  reactivation_month: (logo, name) =>
+    t('It has been a month — your Tirbeo account is still here', {
+      title: 'A month away, still unchanged',
+      sub: `Hello {{name}}, it has been {{daysSince}} days since your last visit to Tirbeo.`,
+      preheader: 'Your settings, files and history are preserved exactly as left.',
+      blocks: [
+        para('A month is long enough that a friendly nudge is due — and short enough that nothing about your account needed touching. Your profile, settings, saved items and history are preserved exactly as you left them. We do not delete quiet accounts, we do not reset passwords on anyone\'s behalf, and no setting changes itself while you are away.'),
+        para('When you come back: sign in as usual, expect a one-time code on any new device, and use the reset link if the password has slipped your mind — it arrives within the minute and works once. If anything in your recent activity looks unfamiliar after you return, the security page shows every sign-in and change, and support can walk through it with you.'),
+        btn('{{dashboardUrl}}', 'Open my account'),
+        note('This is your one-time one-month check-in. Stay away longer and the next — and last — word from us comes at one year. Turn these reminders off any time under Settings → Emails.'),
+      ],
+    }, logo, name),
+
+  reactivation_year: (logo, name) =>
+    t('One year on — your Tirbeo account is still here', {
+      title: 'One year away, still unchanged',
+      sub: `Hello {{name}}, a year has passed since your last visit to Tirbeo.`,
+      preheader: 'Your account is preserved. This is the last of our check-ins.',
+      blocks: [
+        para('A year is a long time, and life moves on — but your account has simply waited, unchanged: same settings, same saved work, same history, nothing deleted and nothing altered in your absence.'),
+        para('If you would like it back, signing in works exactly as it did: your email, your password (or a fresh reset link if it has slipped away), and a one-time code on any new device. If you would rather not return, that is completely fine too — your account stays preserved, and you can also download your data or close the account from settings whenever you like.'),
+        btn('{{dashboardUrl}}', 'Open my account'),
+        note('This is the last of our offline check-ins: after a year we stop writing. Turn these reminders off any time under Settings → Emails.'),
       ],
     }, logo, name),
 
@@ -1085,6 +1151,8 @@ export const RAW_HTML_VARS = new Set([
   // The admin support composer writes markup; the shell wraps it, it is not
   // rebuilt from plain text.
   'replyHtml',
+  // The tips engine builds one list of every missing protection (email).
+  'tipsHtml',
 ]);
 
 export function renderTemplate(

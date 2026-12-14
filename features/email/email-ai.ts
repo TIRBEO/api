@@ -1,8 +1,9 @@
 /**
- * Email copy generation — OpenRouter (Gemini models).
+ * Email copy generation — NVIDIA NIM first, OpenRouter as the backup.
  *
- * Provider is OPENROUTER_API_KEY only. There is no direct-AI-Studio path:
- * one provider, routed to Google's Gemini models through OpenRouter.
+ * NVIDIA_API_KEY runs the free NVIDIA models first (build.nvidia.com).
+ * OPENROUTER_API_KEY is the safety net, so a rejected or limited key never
+ * stops a mail. A key that answers 403 is skipped for 30 minutes.
  *
  * Contract (from docs/email-brain/01-architecture.md):
  *   - two effort levels: `cheap` (subject rewrites, tone edits, translation)
@@ -46,18 +47,65 @@ function isRateLimitDetail(text: string): boolean {
   return /\b429\b|rate.?limit|too many requests|temporarily rate-limited/i.test(text);
 }
 
-export const EmailBlockSchema = z.object({
+/** Small models drift from the schema in a few predictable ways: a block
+    arrives as a bare string, the body is called `content` or `body` instead of
+    `text`, or `type` is missing. None of that is a reason to throw away a
+    usable letter — normalise it, then validate strictly. */
+function normaliseBlock(raw: unknown): unknown {
+  if (typeof raw === 'string') return { type: 'paragraph', text: raw };
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
+  const block = { ...(raw as Record<string, unknown>) };
+  if (typeof block.text !== 'string') {
+    const alt = block.content ?? block.body ?? block.message;
+    if (typeof alt === 'string') block.text = alt;
+  }
+  if (typeof block.type !== 'string') {
+    block.type = typeof block.label === 'string' ? 'button' : 'paragraph';
+  }
+  if (typeof block.text === 'string') block.text = block.text.trim();
+  return block;
+}
+
+const RawBlockSchema = z.object({
   type: z.enum(['paragraph', 'bullet', 'quote', 'signature', 'button']),
   text: z.string().min(1).max(2000),
   /** Only for `button`: the visible label. */
   label: z.string().min(1).max(80).optional(),
 });
+
+export const EmailBlockSchema = z.preprocess(normaliseBlock, RawBlockSchema);
 export type EmailBlock = z.infer<typeof EmailBlockSchema>;
 
-export const EmailCopySchema = z.object({
+/** Design choices the model may make. A fixed palette, not free colours:
+    every band holds white type, so only these are safe. */
+export const EmailDesignSchema = z.object({
+  tone: z.enum(['otp', 'security', 'warning', 'success', 'info', 'brand', 'welcome', 'support']).optional(),
+  hero: z.enum(['band', 'plain']).optional(),
+  density: z.enum(['compact', 'normal']).optional(),
+});
+export type EmailDesign = z.infer<typeof EmailDesignSchema>;
+
+const RawEmailCopySchema = z.object({
   subject: z.string().min(1).max(160),
   blocks: z.array(EmailBlockSchema).min(1).max(25),
+  design: EmailDesignSchema.optional(),
 });
+
+export const EmailCopySchema = z.preprocess((raw) => {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
+  const copy = { ...(raw as Record<string, unknown>) };
+  // `title` is a common stand-in for `subject`; prefer a real subject when both.
+  if (typeof copy.subject !== 'string' || !copy.subject.trim()) {
+    const alt = copy.title ?? copy.headline;
+    if (typeof alt === 'string') copy.subject = alt;
+  }
+  if (typeof copy.subject === 'string') {
+    // A subject is one line: a model that writes two would break the inbox row.
+    copy.subject = copy.subject.replace(/\s+/g, ' ').trim().slice(0, 160);
+  }
+  if (Array.isArray(copy.blocks)) copy.blocks = copy.blocks.map(normaliseBlock);
+  return copy;
+}, RawEmailCopySchema);
 export type EmailCopy = z.infer<typeof EmailCopySchema>;
 
 export type EmailAiInput = {
@@ -102,8 +150,59 @@ const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 const CACHE_MAX = 500;
 const cache = new Map<string, { value: EmailCopy; at: number }>();
 
+/** Model health: two misses in a row parks a model for 10 minutes so the
+    next letter does not wait on it again. */
+const modelFails = new Map<string, { n: number; until: number }>();
+const MODEL_COOLDOWN_MS = 10 * 60_000;
+
+/** Provider health: a key that is rejected (403) is parked for 30 minutes,
+    so every mail does not pay the same failed call four times. */
+const providerFails = new Map<string, number>();
+
+function providerParked(provider: string): boolean {
+  const until = providerFails.get(provider);
+  return Boolean(until && until > Date.now());
+}
+
+function noteProviderError(provider: string, err: unknown): void {
+  const msg = String((err as any)?.message ?? err ?? '');
+  if (/\b403\b|Authorization failed|401|invalid api key|unauthorized/i.test(msg)) {
+    providerFails.set(provider, Date.now() + 30 * 60_000);
+  }
+}
+
+function modelParked(model: string): boolean {
+  const f = modelFails.get(model);
+  return Boolean(f && f.until > Date.now());
+}
+
+function noteModelResult(model: string, ok: boolean, err?: unknown): void {
+  if (ok) { modelFails.delete(model); return; }
+  const msg = String((err as any)?.message ?? err ?? '');
+  // Daily free quota gone: no point calling this model again today.
+  if (/free-models-per-day|free tier|daily/i.test(msg)) {
+    modelFails.set(model, { n: 2, until: Date.now() + 6 * 3600_000 });
+    return;
+  }
+  /* A model that answers with thinking only will answer that way again: it
+     has no content channel for this prompt. Park it at once instead of paying
+     the same 20–30 second wait on the next letter. */
+  if (/thinking only|no content/i.test(msg)) {
+    modelFails.set(model, { n: 2, until: Date.now() + MODEL_COOLDOWN_MS });
+    return;
+  }
+  const prev = modelFails.get(model) ?? { n: 0, until: 0 };
+  const n = prev.n + 1;
+  modelFails.set(model, { n, until: n >= 2 ? Date.now() + MODEL_COOLDOWN_MS : 0 });
+}
+
 function openRouterKey(): string {
   return (process.env.OPENROUTER_API_KEY || process.env.OPENROUTER_KEY || '').trim();
+}
+
+/** NVIDIA NIM (build.nvidia.com) key. Free tier, one key for every model. */
+function nvidiaKey(): string {
+  return (process.env.NVIDIA_API_KEY || process.env.NVAPI_KEY || '').trim();
 }
 
 /** Model ids. Defaults are OpenRouter ids. Strip a stray `:free`/`google/` prefix mix-up and whitespace. */
@@ -114,36 +213,70 @@ function cleanModel(raw: string | undefined, fallback: string): string {
 
 
 export function isEmailAiConfigured(): boolean {
-  return Boolean(openRouterKey());
+  return Boolean(nvidiaKey() || openRouterKey());
 }
 
-/** Which provider a call will use. Useful for logs and the admin panel. */
-export function emailAiProvider(): 'openrouter' | null {
+/** Which provider a call will try first. NVIDIA wins when its key is set. */
+export function emailAiProvider(): 'nvidia' | 'openrouter' | null {
+  if (nvidiaKey()) return 'nvidia';
   return openRouterKey() ? 'openrouter' : null;
 }
 
-function modelFor(effort: EmailAiEffort, task: EmailAiTask): string {
+export type AiTarget = { provider: 'nvidia' | 'openrouter'; model: string };
+
+const NVIDIA_URL = 'https://integrate.api.nvidia.com/v1/chat/completions';
+const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
+
+function nvidiaModelFor(effort: EmailAiEffort, task: EmailAiTask): string {
   const cheap = task === 'subject' || task === 'tone' || task === 'translate' || effort === 'cheap';
-  // Best free model first (live-tested). Nemotron 3.5 Super VL free is the
-  // reliable fast pick: valid JSON, ~106 tok/s in benchmarks. The free
-  // router is the broad fallback. Env overrides win.
   return cheap
-    ? cleanModel(process.env.OPENROUTER_EMAIL_MODEL_CHEAP || process.env.GEMINI_MODEL_CHEAP, 'nvidia/nemotron-3.5-super-vl:free')
-    : cleanModel(process.env.OPENROUTER_EMAIL_MODEL_STRONG || process.env.GEMINI_MODEL_STRONG, 'openrouter/free');
+    ? cleanModel(process.env.NVIDIA_EMAIL_MODEL_CHEAP, 'nvidia/nemotron-3.5-lightning-30b-a3b')
+    : cleanModel(process.env.NVIDIA_EMAIL_MODEL_STRONG, 'nvidia/nemotron-3.5-super-vl-120b-a12b');
 }
 
-/** Ordered model list for one call: env pick, then best free models,
-    then the proven fast paid-lite as last resort. Deduped. */
-function modelChain(effort: EmailAiEffort, task: EmailAiTask): string[] {
-  const primary = modelFor(effort, task);
-  const chain = [
-    primary,
-    'nvidia/nemotron-3.5-super-vl:free',
-    'openrouter/free',
-    'nvidia/nemotron-3.5-lightning:free',
-    'google/gemini-2.5-flash-lite',
-  ];
-  return [...new Set(chain.map((m) => m.trim()).filter(Boolean))];
+function openRouterModelFor(effort: EmailAiEffort, task: EmailAiTask): string {
+  const cheap = task === 'subject' || task === 'tone' || task === 'translate' || effort === 'cheap';
+  return cheap
+    ? cleanModel(process.env.OPENROUTER_EMAIL_MODEL_CHEAP || process.env.GEMINI_MODEL_CHEAP, 'google/gemini-2.5-flash-lite')
+    : cleanModel(process.env.OPENROUTER_EMAIL_MODEL_STRONG || process.env.GEMINI_MODEL_STRONG, 'google/gemini-2.5-flash-lite');
+}
+
+/** Ordered targets for one call: NVIDIA free models first, then OpenRouter
+    as a safety net so a letter still goes out if NVIDIA answers 403/429. */
+function modelChain(effort: EmailAiEffort, task: EmailAiTask): AiTarget[] {
+  const nvidia: AiTarget[] = [];
+  const openrouter: AiTarget[] = [];
+  if (nvidiaKey()) {
+    for (const model of [
+      nvidiaModelFor(effort, task),
+      'nvidia/nemotron-3.5-super-vl-120b-a12b',
+      'z-ai/glm-5.3-flash',
+      'minimaxai/minimax-m3.1-flash',
+    ]) nvidia.push({ provider: 'nvidia', model });
+  }
+  if (openRouterKey()) {
+    for (const model of [
+      openRouterModelFor(effort, task),
+      'openrouter/free',
+      'nvidia/nemotron-3.5-super-vl:free',
+    ]) openrouter.push({ provider: 'openrouter', model });
+  }
+  /* Interleaved on purpose: one NVIDIA try, then one OpenRouter try, then
+     back. NVIDIA's free models think for a while, and three of them in a row
+     would make one letter wait a minute. This bounds the wait. */
+  const chain: AiTarget[] = [];
+  for (let i = 0; i < Math.max(nvidia.length, openrouter.length); i += 1) {
+    if (nvidia[i]) chain.push(nvidia[i]);
+    if (openrouter[i]) chain.push(openrouter[i]);
+  }
+  const seen = new Set<string>();
+  return chain.filter((t) => {
+    if (providerParked(t.provider)) return false;
+    const k = `${t.provider}:${t.model}`;
+    if (!t.model || seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
 }
 
 async function fingerprint(input: EmailAiInput): Promise<string> {
@@ -165,8 +298,16 @@ const SYSTEM_PROMPT = [
   'You write email copy for a product called Tirbeo.',
   'Reply with JSON only, matching: {"subject": string, "blocks": [{"type": "paragraph"|"bullet"|"quote"|"signature"|"button", "text": string, "label"?: string}]}.',
   'Rules: plain sentences, no jargon, no marketing hype, no emoji, no HTML.',
-  'One idea per paragraph. Keep it under 180 words unless told otherwise.',
-  'A "button" block needs a short label; its text is the sentence that introduces it.',
+  'Aim for about 130 words (110 to 160). No essay, no filler.',
+  'Shape: one opening line with the exact count and time window; a 2 to 3 sentence paragraph on what it means;',
+  'a bullet list of 2 to 3 steps to take now; one closing line of help; then a signature block.',
+  'Use the real numbers you were given. Invent nothing, and never say the account was hacked when the facts do not prove it.',
+  'Return one JSON object only: no markdown fence, no commentary before or after, no trailing commas, and double-quote every string.',
+  'Never use the phrases "action needed", "action required", "urgent" or "act now" in the subject unless a security step is required today.',
+  'One idea per paragraph. A "button" block needs a short label; its text is the sentence that introduces it.',
+  'Also pick the design: add "design":{"tone":"security"|"warning"|"success"|"info"|"brand"|"welcome"|"support"|"otp","hero":"band"|"plain","density":"compact"|"normal"}.',
+  'tone is the colour family: red only for real account risk, orange for a warning, green for a finished answer, blue for codes and product news, graphite for neutral notices.',
+  'hero "band" is the strong coloured header; "plain" is a quiet header with a thin accent line. Use "plain" for tips and friendly notes.',
 ].join(' ');
 
 function userPrompt(input: EmailAiInput): string {
@@ -192,36 +333,106 @@ function stripFences(text: string): string {
   return start >= 0 && end > start ? body.slice(start, end + 1) : body;
 }
 
-async function callOpenRouter(model: string, input: EmailAiInput): Promise<string> {
-  const key = openRouterKey();
-  const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+/**
+ * The small repairs that turn a near-miss into valid JSON.
+ *
+ * Free models regularly return a trailing comma, smart quotes, or a raw
+ * newline inside a string. Parsing those as a hard failure threw away a
+ * perfectly good letter and was the most common AI error in the logs
+ * ("Expected ',' or ']' after array element"). None of the repairs below can
+ * invent content: they only remove or replace characters JSON forbids.
+ */
+function repairJson(text: string): string {
+  let out = stripFences(text);
+  out = out
+    .replace(/[\u201c\u201d]/g, '"')
+    .replace(/[\u2018\u2019]/g, "'")
+    // A newline or tab inside a string is illegal; inside markup it is noise.
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, ' ')
+    // Bare newlines and tabs are legal between tokens but illegal inside a
+    // string, which is where free models put them; a space is safe in both.
+    .replace(/[\r\n\t]+/g, ' ')
+    // Trailing commas before a closing brace or bracket.
+    .replace(/,\s*([}\]])/g, '$1')
+    // `}{` between array items is a missing comma, never valid JSON.
+    .replace(/}\s*\{/g, '},{');
+  return out;
+}
+
+/** Parse a model reply into JSON, with one deterministic repair pass. */
+export function parseAiJson(text: string): unknown {
+  try {
+    return JSON.parse(stripFences(text));
+  } catch {
+    return JSON.parse(repairJson(text));
+  }
+}
+
+async function chatOnce(
+  target: AiTarget,
+  messages: Array<{ role: string; content: string }>,
+  opts: { temperature: number; maxTokens: number; timeoutMs: number; noRetry?: boolean },
+): Promise<string> {
+  const isNvidia = target.provider === 'nvidia';
+  const key = isNvidia ? nvidiaKey() : openRouterKey();
+  const label = isNvidia ? 'NVIDIA' : 'OpenRouter';
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${key}`,
+    'Content-Type': 'application/json',
+    Accept: 'application/json',
+  };
+  if (!isNvidia) {
+    headers['HTTP-Referer'] = 'https://tirbeo.com';
+    headers['X-Title'] = 'Tirbeo Email';
+  }
+  /* AbortSignal.timeout is not in every runtime this server deploys to; a
+     missing abort would let one stuck model hold the whole chain. */
+  const timeoutSignal =
+    typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+      ? AbortSignal.timeout(opts.timeoutMs)
+      : undefined;
+  const res = await fetch(isNvidia ? NVIDIA_URL : OPENROUTER_URL, {
     method: 'POST',
-    headers: {
-      Authorization: `Bearer ${key}`,
-      'Content-Type': 'application/json',
-      'HTTP-Referer': 'https://tirbeo.com',
-      'X-Title': 'Tirbeo Email',
-    },
+    headers,
     body: JSON.stringify({
-      model,
-      messages: [
-        { role: 'system', content: SYSTEM_PROMPT },
-        { role: 'user', content: userPrompt(input) },
-      ],
-      temperature: input.task === 'generate' ? 0.6 : 0.3,
-      max_tokens: 2048,
-      signal: AbortSignal.timeout(60_000),
+      model: target.model,
+      messages,
+      temperature: opts.temperature,
+      max_tokens: opts.maxTokens,
     }),
+    signal: timeoutSignal,
   });
   if (!res.ok) {
     const detail = (await res.text()).slice(0, 400);
     if (res.status === 429 || isRateLimitDetail(detail)) {
-      throw new EmailAiRateLimitError(model, 1, detail);
+      const waitSec = Number(res.headers.get('retry-after') || 0);
+      if (waitSec > 0 && waitSec <= 60 && !opts.noRetry) {
+        await new Promise((r) => setTimeout(r, waitSec * 1000));
+        return chatOnce(target, messages, { ...opts, noRetry: true });
+      }
+      throw new EmailAiRateLimitError(`${label}:${target.model}`, 1, detail);
     }
-    throw new Error(`OpenRouter ${res.status}: ${detail}`);
+    throw new Error(`${label} ${res.status}: ${detail}`);
   }
-  const payload: any = await res.json();
-  return payload?.choices?.[0]?.message?.content || '';
+  const rawBody = await res.text();
+  let payload: any;
+  try {
+    payload = JSON.parse(rawBody);
+  } catch {
+    throw new Error(`${label} returned a non-JSON envelope: ${rawBody.slice(0, 200)}`);
+  }
+  if (payload?.error) {
+    throw new Error(`${label} error: ${String(payload.error?.message || payload.error).slice(0, 300)}`);
+  }
+  const choice = payload?.choices?.[0] ?? {};
+  const message = choice?.message ?? {};
+  const content = message.content ?? choice?.text;
+  if (content) return String(content);
+  /* A thinking-only reply is not an answer: `reasoning_content` holds the
+     model's notes (including a copy of the schema), never the clean JSON.
+     Reading it produced garbage parses and cost a minute of retries, so the
+     model is treated as unusable and the next one in the chain is tried. */
+  throw new Error(`${label} returned thinking only (no content)`);
 }
 
 /**
@@ -230,8 +441,7 @@ async function callOpenRouter(model: string, input: EmailAiInput): Promise<strin
  * decide whether to fall back to a built-in template.
  */
 export async function generateEmailCopy(input: EmailAiInput): Promise<EmailCopy> {
-  const provider = emailAiProvider();
-  if (!provider) throw new Error('Email AI not configured: set OPENROUTER_API_KEY');
+  if (!emailAiProvider()) throw new Error('Email AI not configured: set NVIDIA_API_KEY or OPENROUTER_API_KEY');
 
   const key = await fingerprint(input);
   const hit = cache.get(key);
@@ -246,35 +456,76 @@ export async function generateEmailCopy(input: EmailAiInput): Promise<EmailCopy>
   const attempts = modelChain(effort, input.task);
   let lastError: unknown = null;
   let rateLimit: EmailAiRateLimitError | null = null;
+  /* Hard budget across the whole chain: one hanging model must not burn
+     45s × every target before the caller falls back. Worst case is now
+     ~budget + one in-flight call, typically far less. */
+  const deadline = Date.now() + 60_000;
 
-  for (const model of attempts) {
+  for (const target of attempts) {
+    const modelKey = `${target.provider}:${target.model}`;
+    if (modelParked(modelKey)) continue;
+    const remaining = deadline - Date.now();
+    if (remaining < 8_000) break;
     try {
-      const text = await callOpenRouter(model, input);
-      const parsed = EmailCopySchema.safeParse(JSON.parse(stripFences(text)));
+      const text = await chatOnce(
+        target,
+        [
+          { role: 'system', content: SYSTEM_PROMPT },
+          { role: 'user', content: userPrompt(input) },
+        ],
+        { temperature: input.task === 'generate' ? 0.6 : 0.3, maxTokens: 4096, timeoutMs: Math.min(45_000, remaining) },
+      );
+      let parsed;
+      try {
+        parsed = EmailCopySchema.safeParse(parseAiJson(text));
+      } catch (parseErr) {
+        lastError = new Error(`AI reply was not JSON: ${parseErr instanceof Error ? parseErr.message : String(parseErr)}`);
+        noteModelResult(modelKey, false, lastError);
+        console.warn('[EMAIL AI] reply was not JSON (%s): %s | raw: %s', modelKey, String(parseErr).slice(0, 200), text.slice(0, 300));
+        continue;
+      }
       if (!parsed.success) {
         lastError = new Error(`AI reply did not match the email schema: ${parsed.error.issues[0]?.message ?? 'invalid'}`);
+        noteModelResult(modelKey, false, lastError);
+        console.warn('[EMAIL AI] reply failed schema (%s): %s | raw: %s', modelKey, parsed.error.issues[0]?.message ?? 'invalid', text.slice(0, 200));
         continue;
+      }
+      /* A full letter is a full letter: a two-line alert with a subject
+         glued on is the dry mail nobody reads. Subject/tone/translate
+         tasks legitimately produce short text; generate does not. */
+      if (input.task === 'generate') {
+        const words = [parsed.data.subject, ...parsed.data.blocks.map((b) => b.text)]
+          .join(' ').split(/\s+/).filter(Boolean).length;
+        if (words < 70) {
+          lastError = new Error(`AI reply too thin for a full letter (${words} words, need 70+): ${modelKey}`);
+          noteModelResult(modelKey, false, lastError);
+          console.warn('[EMAIL AI] reply too thin (%s): %s words', modelKey, words);
+          continue;
+        }
       }
       if (cache.size >= CACHE_MAX) {
         const oldest = cache.keys().next().value;
         if (oldest) cache.delete(oldest);
       }
+      noteModelResult(modelKey, true);
       cache.set(key, { value: parsed.data, at: Date.now() });
       await redisSetJson(`ai:copy:${key}`, parsed.data);
       return parsed.data;
     } catch (err) {
       lastError = err;
+      noteProviderError(target.provider, err);
+      noteModelResult(modelKey, false, err);
       if (isRateLimitedError(err)) rateLimit = err as EmailAiRateLimitError;
       const msg = String((err as any)?.message || err);
-      console.warn('[EMAIL AI] OpenRouter call failed (%s): %s', model, msg.slice(0, 400));
-      // Try the next model in the chain. A bad key fails the same way on
-      // every model, but the chain surfaces each error in logs instead of
-      // one silent hold, and a rate-limited pool falls through to a live one.
+      console.warn('[EMAIL AI] call failed (%s): %s', modelKey, msg.slice(0, 400));
+      // Try the next target in the chain: a bad key fails the same way on
+      // every model, but the chain surfaces each error in logs, and a
+      // rate-limited pool falls through to a live one.
     }
   }
 
-  // Every model in the chain hit a rate limit: say so in a typed way so the
-  // caller queues the same mail again after 5 min, then 10 min.
+  // Every target in the chain hit a rate limit: say so in a typed way so
+  // the caller can queue the same mail again after 5 min, then 10 min.
   if (rateLimit) throw rateLimit;
   throw lastError instanceof Error ? lastError : new Error('Email copy generation failed');
 }
@@ -315,8 +566,7 @@ export async function analyzeBehavioralSummary(
   summary: unknown,
   candidates: string[],
 ): Promise<BehavioralAnalysis | null> {
-  const provider = emailAiProvider();
-  if (!provider || !candidates.length) return null;
+  if (!emailAiProvider() || !candidates.length) return null;
   const cacheKey = `ai:analysis:${await sha256Hex(JSON.stringify({ summary, candidates }))}`;
   const shared = await redisGetJson(cacheKey);
   if (shared) {
@@ -332,54 +582,44 @@ export async function analyzeBehavioralSummary(
     'Base includeInMail on facts present in the summary with their windows (for example "8 failed sign-ins in the last hour"); invent nothing. No emoji, no HTML.',
   ].join(' ');
   const user = `Candidates: ${candidates.join(', ') || 'none'}\nAggregate activity summary:\n${JSON.stringify(summary).slice(0, 6000)}`;
-  // Reasoning first: the strong tier decides range/template/tone/sender;
-  // the cheap tier is the retry when it is unavailable or rate-limited.
   const attempts = modelChain('strong', 'generate');
   let rateLimit: EmailAiRateLimitError | null = null;
-  for (const model of attempts) {
+  /* Same hard budget as copy generation: analysis must never queue
+     behind minutes of hanging models. */
+  const deadline = Date.now() + 75_000;
+  for (const target of attempts) {
+    const modelKey = `${target.provider}:${target.model}`;
+    if (modelParked(modelKey)) continue;
+    const remaining = deadline - Date.now();
+    if (remaining < 8_000) break;
     try {
-      const text = await callOpenRouterCustom(model, system, user);
-      const parsed = BehavioralAnalysisSchema.safeParse(JSON.parse(stripFences(text)));
-      if (parsed.success) { await redisSetJson(cacheKey, parsed.data); return parsed.data; }
-      console.warn('[BEHAVIORAL AI] analysis reply failed validation:', JSON.stringify(parsed.error.issues).slice(0, 400), '| raw:', text.slice(0, 300));
+      const text = await chatOnce(
+        target,
+        [
+          { role: 'system', content: system },
+          { role: 'user', content: user },
+        ],
+        { temperature: 0.2, maxTokens: 4096, timeoutMs: Math.min(60_000, remaining) },
+      );
+      const parsed = BehavioralAnalysisSchema.safeParse(parseAiJson(text));
+      if (parsed.success) {
+        noteModelResult(modelKey, true);
+        await redisSetJson(cacheKey, parsed.data);
+        return parsed.data;
+      }
+      noteModelResult(modelKey, false, new Error('analysis schema mismatch'));
+      console.warn('[BEHAVIORAL AI] analysis reply failed validation (%s):', modelKey, JSON.stringify(parsed.error.issues).slice(0, 400), '| raw:', text.slice(0, 300));
     } catch (e) {
+      noteProviderError(target.provider, e);
+      noteModelResult(modelKey, false, e);
       if (isRateLimitedError(e)) rateLimit = e as EmailAiRateLimitError;
-      console.warn('[BEHAVIORAL AI] analysis call failed:', e instanceof Error ? e.message : e);
+      console.warn('[BEHAVIORAL AI] analysis call failed (%s):', modelKey, e instanceof Error ? e.message : e);
     }
   }
-  // Every model is rate-limited: surface it so the queue retries this job
+  // Every target is rate-limited: surface it so the queue retries this job
   // after 5 min, then 10 min, instead of silently dropping it.
   if (rateLimit) throw rateLimit;
   return null;
 }
 
-async function callOpenRouterCustom(model: string, system: string, user: string): Promise<string> {
-  const key = openRouterKey();
-  const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${key}`,
-      'Content-Type': 'application/json',
-      'HTTP-Referer': 'https://tirbeo.com',
-      'X-Title': 'Tirbeo Email',
-    },
-    body: JSON.stringify({
-      model,
-      messages: [
-        { role: 'system', content: system },
-        { role: 'user', content: user },
-      ],
-      temperature: 0.2,
-      max_tokens: 4096,
-      signal: AbortSignal.timeout(90_000),
-    }),
-  });
-  if (!res.ok) {
-    const detail = (await res.text()).slice(0, 400);
-    if (res.status === 429 || isRateLimitDetail(detail)) throw new EmailAiRateLimitError(model, 1, detail);
-    throw new Error(`OpenRouter ${res.status}: ${detail}`);
-  }
-  const payload: any = await res.json();
-  const parts = payload?.choices?.[0]?.message?.content;
-  return typeof parts === 'string' ? parts : '';
-}
+

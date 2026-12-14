@@ -13,7 +13,7 @@
 import crypto from 'node:crypto';
 import { after } from 'next/server';
 import { prisma } from '@/infrastructure/db/prisma';
-import { runBehavioralBrainForEmail } from './behavioral-email';
+import { findBulkActivityUsers, runBehavioralBrainForEmail } from './behavioral-email';
 import { isRateLimitedError, rateLimitRetryMs } from './email-ai';
 
 export type BehavioralJobKind = 'analyze_email' | 'analyze_user' | 'sweep_scan' | 'recent_scan' | 'ai_scan' | 'sweep_all_users';
@@ -89,16 +89,28 @@ export function behavioralIssueKey(email: string, ruleId: string): string {
 export async function enqueueBehavioralJob(
   kind: BehavioralJobKind,
   payload: Record<string, unknown>,
-  opts: { dedupeKey?: string; delayMs?: number; maxAttempts?: number } = {},
+  opts: { dedupeKey?: string; delayMs?: number; maxAttempts?: number; debounceMs?: number } = {},
 ): Promise<string | null> {
   try {
     await ensureBehavioralTables();
     if (opts.dedupeKey) {
       const active = await prisma.behavioralJob.findFirst({
         where: { dedupeKey: opts.dedupeKey, status: { in: ['queued', 'running'] } },
-        select: { id: true },
+        select: { id: true, createdAt: true, status: true },
       });
-      if (active) return active.id;
+      if (active) {
+        // Burst debounce: each new activity pushes the check out a little
+        // (capped at 15 minutes from first queueing) so one burst = one
+        // analysis, not one per keystroke.
+        if (opts.debounceMs && active.status === 'queued') {
+          const capAt = new Date(active.createdAt.getTime() + 15 * 60_000);
+          const next = new Date(Math.min(Date.now() + opts.debounceMs, capAt.getTime()));
+          await prisma.behavioralJob
+            .update({ where: { id: active.id }, data: { availableAt: next } })
+            .catch(() => {});
+        }
+        return active.id;
+      }
     }
     const row = await prisma.behavioralJob.create({
       data: {
@@ -117,6 +129,59 @@ export async function enqueueBehavioralJob(
 }
 
 /**
+ * Burst trigger (fast path): any new activity from a signed-in user
+ * counts. After a small burst (3 activities inside the memory window)
+ * the account gets its own analysis job, debounced ~2 minutes after the
+ * last tap (capped at 15) so a burst becomes one check of everything
+ * accumulated. The per-user memory gate keeps this cheap on hot write
+ * paths; `enqueueBulkActivityUsers` below is the durable half — it
+ * re-derives the same threshold from the database every pass, so a
+ * restart, a cold start, or a spread-out day still ends in a check.
+ */
+const burstSeen = new Map<string, { count: number; at: number }>();
+const BURST_BLOCK = 3;
+const BURST_MEMORY_MS = 10 * 60_000;
+
+export function noteUserActivity(userId: string, email?: string | null): void {
+  if (!userId) return;
+  const now = Date.now();
+  const entry = burstSeen.get(userId);
+  const next = entry && now - entry.at < BURST_MEMORY_MS
+    ? { count: entry.count + 1, at: now }
+    : { count: 1, at: now };
+  burstSeen.set(userId, next);
+  if (burstSeen.size > 5000) burstSeen.clear();
+  if (next.count < BURST_BLOCK) return;
+  burstSeen.delete(userId);
+  scheduleBehavioralJob('analyze_user', { userId, email: email || undefined }, { dedupeKey: `analyze:user:${userId}` });
+}
+
+/**
+ * The restart-proof half of the burst trigger: every loop pass (and every
+ * cron hit) asks the database which accounts have accumulated a bulk of
+ * unanalyzed activities and queues their analysis, debounced so one
+ * burst of taps becomes one check of the whole accumulated picture.
+ * Returns how many users were queued. Never throws.
+ */
+export async function enqueueBulkActivityUsers(cap = 25): Promise<number> {
+  try {
+    const users = await findBulkActivityUsers(cap);
+    let queued = 0;
+    for (const u of users) {
+      const id = await enqueueBehavioralJob(
+        'analyze_user',
+        { userId: u.userId },
+        { dedupeKey: `analyze:user:${u.userId}`, delayMs: 120_000, debounceMs: 120_000 },
+      ).catch(() => null);
+      if (id) queued += 1;
+    }
+    return queued;
+  } catch {
+    return 0;
+  }
+}
+
+/**
  * Event-path entry point: persist the job first (durable), then give it one
  * bounded processing pass after the response so alerts still feel instant.
  * On a long-lived server the background loop drains the rest.
@@ -124,10 +189,18 @@ export async function enqueueBehavioralJob(
 export function scheduleBehavioralJob(
   kind: BehavioralJobKind,
   payload: Record<string, unknown>,
-  opts: { dedupeKey?: string } = {},
+  opts: { dedupeKey?: string; delayMs?: number; debounceMs?: number } = {},
 ): void {
+  // Event jobs wait for a short quiet window: one burst of activities
+  // becomes one analysis of the accumulated picture, not a mail per tap.
+  const analyze = kind === 'analyze_email' || kind === 'analyze_user';
+  const merged = {
+    delayMs: opts.delayMs ?? (analyze ? 120_000 : 0),
+    debounceMs: opts.debounceMs ?? (analyze ? 120_000 : 0),
+    dedupeKey: opts.dedupeKey,
+  };
   void (async () => {
-    await enqueueBehavioralJob(kind, payload, opts);
+    await enqueueBehavioralJob(kind, payload, merged);
     try {
       after(async () => {
         await runBehavioralWorkerOnce({ limit: 3 }).catch(() => {});
@@ -184,11 +257,17 @@ async function processJob(job: { kind: string; payload: unknown }): Promise<void
     return;
   }
   if (job.kind === 'sweep_all_users') {
-    // Incremental all-users pass: one page of accounts becomes one queued
-    // brain analysis each; a full page queues the next page behind it.
-    const offset = Number(payload.offset || 0);
+    /* Every user, on a loop, with no trigger from staff and no need for the
+       user to do something first. One page of accounts becomes one queued
+       analysis each. A saved cursor walks the whole table; when the last
+       page is done the cursor goes back to zero, so the next pass starts
+       again from the top. */
+    const CURSOR_KEY = 'behavioral.sweep_cursor';
+    const saved = await prisma.appConfig.findUnique({ where: { key: CURSOR_KEY } }).catch(() => null);
+    const offset = Number(payload.offset ?? (saved?.value as any) ?? 0) || 0;
     const users = await prisma.user.findMany({
-      orderBy: { createdAt: 'asc' },
+      where: { status: 'active' },
+      orderBy: { id: 'asc' },
       skip: offset,
       take: 100,
       select: { id: true, email: true },
@@ -196,8 +275,12 @@ async function processJob(job: { kind: string; payload: unknown }): Promise<void
     for (const u of users as any[]) {
       await enqueueBehavioralJob('analyze_user', { userId: u.id, email: u.email }, { dedupeKey: `analyze:user:${u.id}` }).catch(() => null);
     }
-    if (users.length === 100) {
-      await enqueueBehavioralJob('sweep_all_users', { offset: offset + 100 }, { dedupeKey: `sweep:all:${offset + 100}` }).catch(() => null);
+    const next = users.length === 100 ? offset + 100 : 0;
+    await prisma.appConfig
+      .upsert({ where: { key: CURSOR_KEY }, create: { key: CURSOR_KEY, value: next as never }, update: { value: next as never } })
+      .catch(() => {});
+    if (next > 0) {
+      await enqueueBehavioralJob('sweep_all_users', { offset: next }, { dedupeKey: `sweep:all:${next}` }).catch(() => null);
     }
     return;
   }
@@ -235,9 +318,17 @@ export async function runBehavioralWorkerOnce(
         data: { status: 'failed', lastError: 'stuck_pending_recovered' },
       })
       .catch(() => {});
+    /* Claim a batch first (claims stay atomic), then run up to 3 jobs at
+       once: an analysis is mostly AI-network wait, so serial draining
+       made a cron pass take minutes for a handful of accounts. */
+    const claimed: any[] = [];
     for (let i = 0; i < limit; i += 1) {
       const job = await claimNextJob(workerId).catch(() => null);
       if (!job) break;
+      claimed.push(job);
+    }
+    const CONCURRENCY = 3;
+    const runOne = async (job: any) => {
       stats.processed += 1;
       try {
         await processJob(job);
@@ -267,6 +358,9 @@ export async function runBehavioralWorkerOnce(
         if (dead) stats.dead += 1;
         else stats.failed += 1;
       }
+    };
+    for (let i = 0; i < claimed.length; i += CONCURRENCY) {
+      await Promise.all(claimed.slice(i, i + CONCURRENCY).map((j) => runOne(j)));
     }
   } catch { /* worker health is best-effort; the next pass recovers */ }
   return stats;
@@ -277,29 +371,36 @@ let looping = false;
 let lastRecentScanAt = 0;
 let lastAiScanAt = 0;
 let lastAllUsersScanAt = 0;
+let lastBulkAt = 0;
 
 /** Start the in-process loop (self-hosted). Returns a stop function. */
-export function startBehavioralWorker(intervalMs = 15_000): { stop: () => void } {
+export function startBehavioralWorker(intervalMs = 5_000): { stop: () => void } {
   if (activeTimer) return { stop: () => stopBehavioralWorker() };
   const tick = async () => {
     if (looping) return;
     looping = true;
     try {
       const now = Date.now();
-      if (now - lastRecentScanAt >= 600_000) {
+      if (now - lastRecentScanAt >= 120_000) {
         lastRecentScanAt = now;
-        await enqueueBehavioralJob('recent_scan', {}, { dedupeKey: `sweep:recent:auto:${Math.floor(now / 600_000)}` }).catch(() => null);
+        await enqueueBehavioralJob('recent_scan', {}, { dedupeKey: `sweep:recent:auto:${Math.floor(now / 120_000)}` }).catch(() => null);
       }
-      if (now - lastAllUsersScanAt >= 3 * 3600_000) {
+      if (now - lastAllUsersScanAt >= 30 * 60_000) {
         lastAllUsersScanAt = now;
-        const bucket = Math.floor(now / (3 * 3600_000));
-        await enqueueBehavioralJob('sweep_all_users', { offset: 0 }, { dedupeKey: `sweep:all:0:${bucket}` }).catch(() => null);
+        const bucket = Math.floor(now / (30 * 60_000));
+        await enqueueBehavioralJob('sweep_all_users', {}, { dedupeKey: `sweep:all:auto:${bucket}` }).catch(() => null);
       }
-      if (now - lastAiScanAt >= 6 * 3600_000) {
+      if (now - lastAiScanAt >= 60 * 60_000) {
         lastAiScanAt = now;
-        await enqueueBehavioralJob('ai_scan', {}, { dedupeKey: `sweep:ai:auto:${new Date(now).toISOString().slice(0, 13)}` }).catch(() => null);
+        await enqueueBehavioralJob('ai_scan', {}, { dedupeKey: `sweep:ai:auto:${Math.floor(now / 3600_000)}` }).catch(() => null);
       }
-      await runBehavioralWorkerOnce({ limit: 5 });
+      /* Every pass: accounts whose activities have piled up since their
+         last check get queued — the loop over every active user. */
+      if (now - lastBulkAt >= 120_000) {
+        lastBulkAt = now;
+        await enqueueBulkActivityUsers(25).catch(() => 0);
+      }
+      await runBehavioralWorkerOnce({ limit: 25 });
     } finally {
       looping = false;
     }

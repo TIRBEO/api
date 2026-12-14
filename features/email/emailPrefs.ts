@@ -105,6 +105,8 @@ export const TEMPLATE_CATEGORY: Record<string, string> = {
   // Classifying it as 'product' meant the Offers switch on that page governed
   // nothing while a switch nobody pressed governed this mail.
   reactivation: 'offers',
+  reactivation_month: 'offers',
+  reactivation_year: 'offers',
   // The account recap is its own category, not a product announcement: the
   // person opted into it by name, so no platform-wide switch governs it.
   weekly_summary: 'digest',

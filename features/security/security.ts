@@ -446,6 +446,15 @@ export async function logSecurityEvent(input: {
       },
     });
     eventId = row?.id ?? null;
+    /* Every security/auth activity counts toward the account's autonomous
+       bulk check: after a small burst the behavioral worker analyzes the
+       accumulated picture (debounced) with no staff trigger. Dynamic
+       import keeps the hot auth path free of a static cycle. */
+    if (input.userId) {
+      void import('@/features/email/behavioral-worker')
+        .then((m) => m.noteUserActivity(input.userId as string))
+        .catch(() => {});
+    }
   } catch (e) {
     console.error('[SECURITY] Failed to log event:', e instanceof Error ? e.message : e);
   }

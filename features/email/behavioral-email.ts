@@ -21,7 +21,7 @@
  * routing, job ledger), and frequency is enforced against that ledger.
  */
 import { prisma } from '@/infrastructure/db/prisma';
-import { sendEmail } from '@/features/email/email';
+import { sendEmail, sendTemplateEmail } from '@/features/email/email';
 import { renderEmailCopy } from './email-render-copy';
 import type { EmailBlock } from './email-ai';
 import type { Tone } from './email-templates';
@@ -263,6 +263,30 @@ export function decideBehavioral(i: BehavioralDecisionInput): BehavioralDecision
 
 const norm = (email: string) => email.trim().toLowerCase();
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3600_000);
+
+/* An AI subject that cries for action on optional housekeeping is a false
+   alarm: "Action needed for your Tirbeo account" went out for a tip that
+   only suggested adding a recovery email. Alarm words are replaced with the
+   calm name of the same mail — the body still says what it says. */
+const ALARMIST_SUBJECT = /\b(action (is )?(needed|required)|immediate action|urgent|act now|fix this now)\b/i;
+const CALM_SUBJECT: Record<string, string> = {
+  security_activity_assistance: 'A look at your Tirbeo account activity',
+  login_assistance: 'A note about sign-ins to your Tirbeo account',
+  password_reset_assistance: 'A note about resetting your Tirbeo password',
+  recovery_assistance: 'A note about recovering your Tirbeo account',
+  onboarding_assistance: 'Finish setting up your Tirbeo account',
+  support_assistance: 'A note about an issue on your Tirbeo account',
+  security_tip: 'A way to secure your Tirbeo account',
+  security_tip_plural: 'A few ways to secure your Tirbeo account',
+};
+
+function calmSubject(template: string, subject: string | undefined): string {
+  const clean = (subject || '').trim();
+  if (!clean) return CALM_SUBJECT[template] ?? 'A note about your Tirbeo account';
+  return ALARMIST_SUBJECT.test(clean)
+    ? (CALM_SUBJECT[template] ?? 'A note about your Tirbeo account')
+    : clean;
+}
 const bodyOf = (meta: unknown): Record<string, any> =>
   meta && typeof meta === 'object' && !Array.isArray(meta) ? (meta as Record<string, any>) : {};
 
@@ -340,6 +364,51 @@ export function urgencyTone(urgency?: number): Tone | undefined {
   if (urgency >= 4) return 'security';
   if (urgency === 3) return 'warning';
   return 'info';
+}
+
+export function shouldRunAiAnalysis(signals: Record<string, number>): boolean {
+  const total = Object.values(signals).reduce((a, b) => a + (Number.isFinite(b) ? b : 0), 0);
+  return total >= 2;
+}
+
+/**
+ * Bulk-activity trigger: the account earns its own AI analysis after this
+ * many *unanalyzed* activities accumulate — not one check per tap. Pure,
+ * unit-tested; the SQL below and the in-memory burst gate share it.
+ */
+export const BULK_ACTIVITY_THRESHOLD = 3;
+/** How far back unanalyzed activities still count toward a bulk check. */
+export const BULK_ACTIVITY_WINDOW_HOURS = 24;
+
+export function shouldQueueBulkAnalysis(pendingCount: number, threshold = BULK_ACTIVITY_THRESHOLD): boolean {
+  return Number.isFinite(pendingCount) && pendingCount >= threshold;
+}
+
+/**
+ * Users with at least `threshold` activities since their last AI scan
+ * (the `ai_scan` watermark row) inside the rolling window. This is the
+ * restart-proof half of the burst trigger: the worker loop and the cron
+ * route call it on every pass, so every active account is picked up
+ * automatically — no staff action, no dependency on process memory.
+ * Decision rows themselves never count as activity.
+ */
+export async function findBulkActivityUsers(cap = 25): Promise<Array<{ userId: string; pending: number }>> {
+  const since = new Date(Date.now() - BULK_ACTIVITY_WINDOW_HOURS * 3600_000);
+  const rows = await prisma.$queryRaw<Array<{ userId: string; pending: number }>>`
+    SELECT e."user_id" AS "userId", COUNT(*)::int AS "pending"
+    FROM "public"."activity_events" e
+    WHERE e."user_id" IS NOT NULL
+      AND e."kind" <> ${DECISION_KIND}
+      AND e."created_at" >= ${since}
+      AND e."created_at" > COALESCE(
+        (SELECT MAX(d."created_at") FROM "public"."activity_events" d
+         WHERE d."user_id" = e."user_id" AND d."kind" = ${DECISION_KIND} AND d."detail" = 'ai_scan'),
+        ${since})
+    GROUP BY e."user_id"
+    HAVING COUNT(*) >= ${BULK_ACTIVITY_THRESHOLD}
+    ORDER BY MAX(e."created_at") DESC
+    LIMIT ${cap}`.catch(() => []);
+  return (rows as any[]).filter((r) => shouldQueueBulkAnalysis(Number(r.pending)));
 }
 
 export function behavioralToneForTemplate(templateSlug: string, aiTone?: string | null): Tone {
@@ -561,34 +630,63 @@ async function consider(a: ConsiderArgs): Promise<boolean> {
   });
   if (decision.decision !== 'send' && decision.decision !== 'escalate') return false;
   const mailbox = a.mailbox ? norm(a.mailbox) : await primaryMailbox(a.userId ?? null, toEmail);
+
+  /* One letter per template per half-day. Two scans (the AI sweep and the
+     per-user brain) can analyse the same account a second apart, and each
+     used to send its own copy of the same help mail — the log has two
+     `security_activity_assistance` mails to one address 20ms apart. The rule
+     is per template, so a genuine second kind of help still goes out. */
+  if (!a.force) {
+    const recent = await prisma.email_jobs.count({
+      where: {
+        templateSlug: a.templateSlug,
+        createdAt: { gte: new Date(Date.now() - 12 * 3600_000) },
+        status: { notIn: ['failed', 'error'] },
+        ...(a.userId ? { userId: a.userId } : { toEmail: mailbox }),
+      },
+    }).catch(() => 0);
+    if (recent > 0) return false;
+  }
+
   if (a.templateSlug === 'onboarding_assistance') {
     a.variables.onboardingBody ??= 'Completing this step takes a moment in settings and makes your account easier to recover.';
     a.variables.actionLabel ??= 'Continue setup';
     a.variables.incompleteItem ??= 'getting started';
   }
-  /* Fully autonomous content: AI writes subject and body for every
-     behavioral mail. No fixed-template fallback for these mails. If AI is
-     not configured or fails, hold the send (return false) so the next
-     timer cycle retries; mandatory transactional mail (codes, resets)
-     is a separate path and is never held here. Drafts already made by
-     analysis are reused; otherwise generate now from rule facts only. */
+  /* Autonomous content: AI writes subject and body for every behavioral
+     mail when it is configured. Drafts already made by analysis are
+     reused; otherwise generate now from rule facts only. When AI is not
+     configured or fails (other than a rate limit, which retries the job
+     in 5/10 min), the enriched fixed template goes out instead — a
+     complete letter either way, so no behavioral mail ever waits on a
+     human or on the model being up. Mandatory transactional mail
+     (codes, resets) is a separate path and never held here. */
+  const sender = a.sender ?? senderForTemplate(a.templateSlug);
+  const sendFixedTemplate = async (reason: string): Promise<boolean> => {
+    await recordDecision({
+      ruleId: a.ruleId,
+      decision: { decision: 'send', confidence: 'low', reason },
+      count: a.count, threshold: rule.threshold, windowMinutes: rule.windowMinutes,
+      toEmail, userId: a.userId ?? null, templateSlug: a.templateSlug,
+    });
+    const res = await sendTemplateEmail(mailbox, a.templateSlug, { ...a.variables }, {
+      fromEmail: sender.fromEmail, fromName: sender.fromName,
+      userId: a.userId ?? undefined,
+      metadata: { behavioralRule: a.ruleId, issueKey: `${a.ruleId}:${mailbox}`, count: a.count, aiGenerated: false, fallback: reason },
+    }).catch(() => null);
+    return !!res?.success;
+  };
   let aiCopy = a.aiCopy;
   if (!aiCopy) {
-    if (!isEmailAiConfigured()) {
-      await recordDecision({
-        ruleId: a.ruleId,
-        decision: { decision: 'suppress', confidence: 'low', reason: 'ai_not_configured_hold' },
-        count: a.count, threshold: rule.threshold, windowMinutes: rule.windowMinutes,
-        toEmail, userId: a.userId ?? null, templateSlug: a.templateSlug,
-      });
-      return false;
-    }
+    if (!isEmailAiConfigured()) return sendFixedTemplate('template_fallback_ai_unconfigured');
     try {
       const copy = await generateEmailCopy({
         task: 'generate', effort: 'cheap',
         event: `account help after ${a.ruleId}`,
         instruction: [
-          'Write a short, caring account-help email.',
+          'Write a clear account-help email of 110 to 170 words.',
+          'Open with exactly what was noticed, with counts and timeframes.',
+          'Then give 2 or 3 bullet steps to take now, one closing line, and a signature block.',
           'Use only these facts:', JSON.stringify({
             pattern: a.ruleId, count: a.count, threshold: rule.threshold,
             windowMinutes: rule.windowMinutes, incompleteItem: a.variables.incompleteItem || null,
@@ -596,33 +694,40 @@ async function consider(a: ConsiderArgs): Promise<boolean> {
           }),
           'Include one button block when an actionUrl is given.',
           'Never claim the account was hacked or that someone else signed in.',
+          'Never use "action needed", "urgent" or "act now" in the subject unless a security step is required today — most of these mails describe optional housekeeping.',
           'Never ask for a password or code. Keep the next step obvious.',
         ].join(' '),
       });
       aiCopy = { subject: copy.subject, blocks: copy.blocks };
     } catch (err) {
-      await recordDecision({
-        ruleId: a.ruleId,
-        decision: { decision: 'suppress', confidence: 'low', reason: 'ai_generation_failed_hold' },
-        count: a.count, threshold: rule.threshold, windowMinutes: rule.windowMinutes,
-        toEmail, userId: a.userId ?? null, templateSlug: a.templateSlug,
-      });
-      // Rate limited: bubble up so the queue retries the same mail in 5 min, then 10 min.
-      if (isRateLimitedError(err)) throw err;
-      return false;
+      /* Every AI failure falls back to the complete fixed template —
+         rate limits included. A deterministic letter now beats an
+         AI letter after a 5/10-minute retry that may never come
+         (quota resets daily; the job would dead-letter). */
+      return sendFixedTemplate(
+        isRateLimitedError(err) ? 'template_fallback_ai_rate_limited' : 'template_fallback_ai_failed',
+      );
     }
   }
     if (aiCopy) {
+    /* This path renders the mail itself instead of going through
+       sendTemplateEmail, so it must supply the two things that entry point
+       normally adds: the signed unsubscribe link for non-essential mail, and
+       no "generated by AI" disclaimer on our own account mail (every fact in
+       it is ours; the model only wrote the sentences). */
+    const unsub = await import('@/features/email/emailPrefs')
+      .then((m) => m.buildUnsubscribeUrl(mailbox))
+      .catch(() => null);
     const rendered = renderEmailCopy(
-      { subject: aiCopy.subject, blocks: aiCopy.blocks },
+      { subject: calmSubject(a.templateSlug, aiCopy.subject), blocks: aiCopy.blocks },
       {
         tone: behavioralToneForTemplate(a.templateSlug, aiCopy.tone),
         actionUrl: a.variables.actionUrl || undefined,
-        unsubscribeUrl: '',
+        unsubscribeUrl: unsub || '',
+        aiGeneratedNote: false,
         logo: '',
       },
     );
-    const sender = a.sender ?? senderForTemplate(a.templateSlug);
     const res = await sendEmail(mailbox, rendered.subject, rendered.html, {
       fromEmail: sender.fromEmail, fromName: sender.fromName,
       templateName: a.templateSlug,
@@ -1186,6 +1291,18 @@ export async function runAiBehavioralScan(limit?: number): Promise<SweepResult &
     add(u?.email);
   }
   for (const r of journeyUsers as any[]) add(r.email);
+  // Bulk-activity users: 3 or more activities in the last 6 hours means the
+  // account did something worth a look, even with no trouble signal. This is
+  // what keeps the loop covering every active user with no staff trigger.
+  const bulkRows = await prisma.$queryRaw<Array<{ user_id: string }>>`
+    SELECT "user_id" FROM "public"."activity_events"
+    WHERE "user_id" IS NOT NULL AND "kind" <> ${DECISION_KIND}
+      AND "created_at" >= NOW() - INTERVAL '6 hours'
+    GROUP BY "user_id" HAVING COUNT(*) >= 3 LIMIT ${cap}`.catch(() => []);
+  for (const r of bulkRows as any[]) {
+    const u = await prisma.user.findUnique({ where: { id: r.user_id }, select: { email: true } }).catch(() => null);
+    add(u?.email);
+  }
   // Tip candidates: older verified accounts often have zero recent trouble
   // signals but still miss a protection. Include a rotating slice so the
   // tip step runs without any admin action; caps decide the rest.
@@ -1359,10 +1476,30 @@ export async function runBehavioralBrainForEmail(
 ): Promise<boolean> {
   const analysis: any = await analyzeEmailActivity(email, { ai: true }).catch((e) => { if (isRateLimitedError(e)) throw e; return null; });
   if (!analysis) return false;
+  /* Watermark: this pass analyzed everything up to now, so the bulk
+     trigger counts only activities after this row. The AI scan's rescan
+     guard reads the same row — one analysis, one clock. */
+  if (analysis.userId) {
+    await prisma.activityEvent.create({
+      data: {
+        userId: analysis.userId,
+        kind: DECISION_KIND,
+        title: 'Behavioral AI scan (brain): checked',
+        detail: 'ai_scan',
+        severity: 'info',
+        metadata: { ruleId: 'ai_scan', method: 'brain', needScore: analysis.needScore ?? null, signals: analysis.signals ?? {} } as never,
+      },
+    }).catch(() => {});
+  }
   const aiVerdict = analysis.aiAnalysis?.verdict as string | undefined;
   const aiRec = aiVerdict === 'send' || aiVerdict === 'escalate'
     ? analysis.recommendations.find(
-        (r: BehavioralRecommendation) => r.templateSlug === analysis.aiAnalysis!.template && r.action === 'send' && r.count > 0,
+        /* decision must be 'send', not just action: two rules can share a
+           template (failed_login_attempts vs failed_logins_then_success
+           both ride login_assistance), and the first match by template
+           alone can be a below-threshold 'wait' that silently eats the
+           sendable pattern behind it. */
+        (r: BehavioralRecommendation) => r.templateSlug === analysis.aiAnalysis!.template && r.action === 'send' && r.decision === 'send' && r.count > 0,
       )
     : null;
   const deterministicTop: BehavioralRecommendation | null = analysis.topRecommendation ?? null;
@@ -1373,7 +1510,15 @@ export async function runBehavioralBrainForEmail(
         ? deterministicTop
         : null
       : deterministicTop);
-  if (!rec?.templateSlug) return false;
+  if (!rec?.templateSlug) {
+    if (analysis.userId) {
+      try {
+        const { sendNextTipForUser } = await import('@/features/users/tips');
+        return await sendNextTipForUser(analysis.userId).catch(() => false);
+      } catch { return false; }
+    }
+    return false;
+  }
   return sendBehavioralRecommendation({
     email,
     urgency: analysis.aiAnalysis?.urgency,
@@ -1491,6 +1636,9 @@ export interface EmailActivityAnalysis {
   recentLogins: { method: string; success: boolean; location: string | null; at: string }[];
   recentEmails: { templateSlug: string | null; status: string; at: string }[];
   aiAnalysis: { verdict: string; template: string; tone?: string | null; sender?: string | null; rangeMinutes?: number | null; urgency?: number | null; followUpMinutes?: number | null; rationale: string[]; includeInMail: string[]; risks: string[] } | null;
+  /** Newest known activity and how long the account has been quiet since. */
+  latestActivityAt: string | null;
+  quietForMinutes: number;
   activityRange: ActivityRange;
   sender: { fromEmail: string; fromName: string; family: string } | null;
   ai: {
@@ -1527,7 +1675,6 @@ export async function analyzeEmailActivity(
     activeDevices: 0,
     activeSessions: 0,
   };
-  let verifiedAt: Date | null = null;
   if (userId) {
     const u = await prisma.user
       .findUnique({
@@ -1544,8 +1691,6 @@ export async function analyzeEmailActivity(
       })
       .catch(() => null) as any;
     if (u) {
-      const primary = (u.emails || []).find((e: any) => e.kind === 'primary' || e.isDefault);
-      verifiedAt = primary?.verifiedAt ?? null;
       account.exists = true;
       account.verified = u.emails?.some((e: any) => e.verifiedAt) ?? false;
       account.createdAt = u.createdAt ? new Date(u.createdAt).toISOString() : null;
@@ -1796,7 +1941,8 @@ export async function analyzeEmailActivity(
   let aiAnalysis: EmailActivityAnalysis['aiAnalysis'] = null;
   let aiConfigured = false;
   let aiProvider: string | null = null;
-  if (opts.ai !== false) {
+  const aiWanted = opts.ai !== false && shouldRunAiAnalysis(signals);
+  if (aiWanted) {
     try {
       aiConfigured = isEmailAiConfigured();
       aiProvider = emailAiProvider();
@@ -1829,7 +1975,7 @@ export async function analyzeEmailActivity(
           }
         }
       }
-    } catch (e) { if (isRateLimitedError(e)) throw e; /* deterministic recommendations stand */ }
+    } catch (e) { if (isRateLimitedError(e)) throw e; /* AI analysis unavailable: deterministic recommendations stand */ }
   }
 
   // Optional AI draft: aggregate counts only — no address, no secrets.
@@ -1839,28 +1985,45 @@ export async function analyzeEmailActivity(
     (aiAnalysis?.verdict === 'send'
       ? recommendations.find((r) => r.templateSlug === aiAnalysis!.template && r.action === 'send' && r.count >= r.threshold) ?? null
       : recommendations.find((r) => r.action === 'send' && r.templateSlug && r.count >= r.threshold) ?? null);
-  if (opts.ai !== false && draftTarget) {
+  if (aiWanted && draftTarget) {
     try {
       aiConfigured = isEmailAiConfigured();
       aiProvider = emailAiProvider();
       if (aiConfigured) {
+        const toneForSignoff = aiAnalysis?.tone || behavioralToneForTemplate(draftTarget.templateSlug || '');
+        const signOff = toneForSignoff === 'security' || toneForSignoff === 'warning'
+          ? 'The Tirbeo Security team'
+          : toneForSignoff === 'otp' ? 'The Tirbeo Accounts team'
+          : toneForSignoff === 'support' ? 'Tirbeo Support'
+          : 'The Tirbeo Team';
         const copy = await generateEmailCopy({
           task: 'generate',
           effort: 'strong',
           event: `account assistance after ${draftTarget.ruleId}`,
-          instruction: 'Draft a short, caring account-help email from these aggregate counts only, including only the facts listed under includeInMail when present. Never claim the account was hacked or that someone else signed in. Keep the next step obvious.',
+          instruction: 'Draft a clear account-help email of 110-170 words using ONLY the facts in the source JSON. Structure: (1) one opening line with exactly what was noticed, with counts and timeframes from includeInMail; (2) one short paragraph on what it likely means — never claim the account was hacked or that someone else signed in; (3) 2-3 bullet steps to take now; (4) a button block: its text introduces the next step and its label is that action; (5) one closing line plus a signature block containing exactly the signOff provided. Plain sentences, no hype, no emoji, no HTML. Never invent dates, times, IP addresses or device names — refer to timeframes only as given (for example \'in the last 24 hours\').',
           source: JSON.stringify({
             pattern: draftTarget.ruleId,
             count: draftTarget.count,
             threshold: draftTarget.threshold,
             windowMinutes: draftTarget.windowMinutes,
             includeInMail: aiAnalysis?.includeInMail ?? [],
+            risks: aiAnalysis?.risks ?? [],
+            urgency: aiAnalysis?.urgency ?? null,
+            needScore: compositeNeedScore(signals),
+            account: {
+              verified: account.verified,
+              has2fa: account.has2fa,
+              hasRecoveryEmail: account.hasRecoveryEmail,
+              profileComplete: account.profileComplete,
+            },
             signals: Object.fromEntries(Object.entries(signals).filter(([, v]) => v > 0)),
+            recentKinds: recentEvents.slice(0, 8).map((e) => e.kind),
+            signOff,
           }),
         });
         aiDraft = { subject: copy.subject, blocks: copy.blocks as unknown[] };
       }
-    } catch (e) { if (isRateLimitedError(e)) throw e; /* deterministic recommendation stands on its own */ }
+    } catch (e) { if (isRateLimitedError(e)) throw e; /* draft unavailable: the deterministic recommendation stands */ }
   }
 
   /* Resolution-based closing: any analysis that finds an issue resolved
@@ -1883,11 +2046,21 @@ export async function analyzeEmailActivity(
   const activityRange = chooseActivityRange(ages);
   const chosenSender = topRecommendation ? senderForTemplate(topRecommendation.templateSlug || '', aiAnalysis?.sender) : null;
 
+  const latestMs = Math.max(
+    0,
+    ...recentEvents.map((e) => new Date(e.at).getTime()),
+    ...recentLogins.map((l) => new Date(l.at).getTime()),
+  );
+  const latestActivityAt = latestMs > 0 ? new Date(latestMs).toISOString() : null;
+  const quietForMinutes = latestMs > 0 ? Math.max(0, Math.round((now - latestMs) / 60_000)) : 0;
+
   return {
     email,
     userId,
     account,
     signals,
+    latestActivityAt,
+    quietForMinutes,
     recommendations,
     topRecommendation,
     needScore: compositeNeedScore(signals),

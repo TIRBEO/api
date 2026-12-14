@@ -8,7 +8,7 @@
     },
     {
       "path": "/api/cron/behavioral",
-      "schedule": "*/10 * * * *"
+      "schedule": "30 4 * * *"
     }
   ],
   "env": {

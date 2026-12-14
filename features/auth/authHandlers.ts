@@ -38,6 +38,7 @@ import { checkPtr, issuePtr, releasePtr, ptrDeviceId, ptrErrorBody } from '@/fea
 import { getRedis, setCachedProfile, deleteCachedProfile } from '@/features/auth/redis';
 import { maskEmail, recoveryOption } from '@/features/auth/recovery-email';
 import { normalizeWorkFields } from '@/features/auth/profile-work';
+import { isAllowedSignupEmailDomain, signupEmailDomainError } from '@/features/auth/signup-email';
 import { blockedAccountResponse, isBlockedSignInStatus } from '@/features/auth/blockFacts';
 import { forgetUserStatus } from '@/features/auth/user-status-cache';
 import { clientIp as clientAddress, clientIpOrUnknown } from '@/shared/client-ip';
@@ -1647,27 +1648,14 @@ const signupSchema = z.object({
   // account is created with emailVerified=true and no verify email is sent.
   otpCode: z.string().optional() });
 
-// Signup is open to Tirbeo's own domains plus major email providers — enough
-// for real users, while rejecting throwaway/unknown domains (anti-abuse). The
-// account's login email is the user's real address; a username@tirbeo.com
-// identity alias is always provisioned alongside it.
-const ALLOWED_SIGNUP_EMAIL_DOMAINS = new Set([
-  TIRBEO_MAIL_DOMAIN, 'tirbeo.com', 'tirbeo.app',
-  'gmail.com', 'googlemail.com',
-  'outlook.com', 'hotmail.com', 'live.com', 'msn.com', 'office.com',
-  'yahoo.com', 'ymail.com', 'rocketmail.com', 'yahoo.co.in',
-  'icloud.com', 'me.com', 'mac.com',
-  'aol.com', 'proton.me', 'protonmail.com', 'pm.me',
-  'zoho.com', 'gmx.com', 'mail.com', 'yandex.com', 'yandex.ru',
-  'fastmail.com', 'hey.com',
-]);
-
 /** What `/api/auth/email-exists` answers. Beyond `exists`, the sign-in screen
  *  needs the identity card (name + photo) and the forgot-password screen needs
  *  to know whether a recovery address is on file — masked, and only when it is
  *  verified, so the option is never offered against a mailbox nobody proved. */
 interface EmailExistsResult {
   exists: boolean;
+  /** Only included when the caller asks for the signup pre-flight. */
+  signupDomainAllowed?: boolean;
   hasPassword?: boolean;
   name?: string | null;
   photoUrl?: string | null;
@@ -1694,14 +1682,25 @@ export async function emailExistsHandler(request: NextRequest) {
     }
     const body: any = await request.json().catch(() => ({}));
     const email = (body?.email || '').toString().toLowerCase().trim();
+    /* Signup asks this same endpoint while the email field is being filled in,
+       so the provider rule can be shown beside the field instead of at the
+       final submit. Login does not ask for it and its response stays exactly
+       as it was. */
+    const forSignup = body?.forSignup === true;
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return NextResponse.json({ exists: false }, { status: 200 });
+      return NextResponse.json(
+        forSignup ? { exists: false, signupDomainAllowed: false } : { exists: false },
+        { status: 200 },
+      );
     }
     /* The proof is the server-side lock for the next step: the code, magic
        link and reset endpoints read this cookie and ignore any email typed
        into their own request. Only the checked address can be targeted. */
     const emailResponse = async (body: EmailExistsResult) => {
-      const res = NextResponse.json(body, { status: 200 });
+      const payload = forSignup
+        ? body
+        : (({ signupDomainAllowed: _omit, ...rest }) => rest)(body);
+      const res = NextResponse.json(payload, { status: 200 });
       if (body.exists) {
         res.cookies.set('__email_proof', await signEmailProof(email), {
           httpOnly: true,
@@ -1719,9 +1718,12 @@ export async function emailExistsHandler(request: NextRequest) {
 
     const userId = await userIdForEmail(email);
     if (!userId) {
-      const result: EmailExistsResult = { exists: false };
+      const result: EmailExistsResult = {
+        exists: false,
+        signupDomainAllowed: isAllowedSignupEmailDomain(email),
+      };
       emailExistsCache.set(email, result);
-      return NextResponse.json(result, { status: 200 });
+      return emailResponse(result);
     }
 
     const row = await prisma.user.findUnique({
@@ -1734,14 +1736,18 @@ export async function emailExistsHandler(request: NextRequest) {
     // A deleted account is not an account: refuse rather than leak that the
     // address was ever registered (password reset already does the same).
     if (!row || row.status === 'deleted') {
-      const result: EmailExistsResult = { exists: false };
+      const result: EmailExistsResult = {
+        exists: false,
+        signupDomainAllowed: isAllowedSignupEmailDomain(email),
+      };
       emailExistsCache.set(email, result);
-      return NextResponse.json(result, { status: 200 });
+      return emailResponse(result);
     }
     // The login address is the identity; anything else on the row is a contact.
     const primary = row?.emails.find((e) => e.kind === 'primary' || e.isDefault) || row?.emails[0] || null;
     const result: EmailExistsResult = {
       exists: true,
+      signupDomainAllowed: isAllowedSignupEmailDomain(email),
       hasPassword: !!row?.passwordHash,
       name: row?.profile?.name ?? null,
       photoUrl: row?.profile?.photoUrl ?? null,
@@ -1822,9 +1828,8 @@ export async function signupHandler(request: NextRequest) {
     // verified alias so the mailbox/identity still exists.
     const identityEmail = tirbeoEmailFor(normalizedUsername);
     const emailDomain = normalizedEmail.split('@')[1]?.toLowerCase() || '';
-    if (!ALLOWED_SIGNUP_EMAIL_DOMAINS.has(emailDomain)) {
-      return NextResponse.json({
-        error: `Please use your @${TIRBEO_MAIL_DOMAIN} address or a major email provider (Gmail, Outlook, Yahoo, iCloud, Proton, etc.).` }, { status: 400 });
+    if (!isAllowedSignupEmailDomain(normalizedEmail)) {
+      return NextResponse.json({ error: signupEmailDomainError() }, { status: 400 });
     }
     const accountEmail = normalizedEmail;
     const isTirbeoLogin = emailDomain === TIRBEO_MAIL_DOMAIN || emailDomain === 'tirbeo.com' || emailDomain === 'tirbeo.app';
@@ -2060,6 +2065,13 @@ export async function requestSignupOtpHandler(request: NextRequest) {
     const { email } = (await request.json()) as any;
     if (!email || typeof email !== 'string') {
       return NextResponse.json({ error: 'Email is required' }, { status: 400 });
+    }
+    /* Refuse a provider the create step will not accept before spending a
+       code, an email and a cooldown on it. The signup form checks this while
+       the address is being typed; this is the server's own copy of the rule
+       for anything that skips the form. */
+    if (!isAllowedSignupEmailDomain(email)) {
+      return NextResponse.json({ error: signupEmailDomainError() }, { status: 400 });
     }
 
     const clientIp = clientIpOrUnknown(request.headers);

@@ -85,13 +85,15 @@ export const BREVO_TEMPLATES = new Set([
    account-adjacent notices ride the general updates mailbox (Tirbeo Mails).
    An unlisted template sends from its category default (updates.tirbeo.com). */
 export const BREVO_TEMPLATE_SENDER: Record<string, string> = {
-  product_update: 'marketing.tirbeo.com',
-  reactivation: 'marketing.tirbeo.com',
+  // No marketing.tirbeo.com domain exists — marketing mail rides the
+  // verified digests domain as marketing@digests.tirbeo.com.
+  product_update: 'digests.tirbeo.com',
+  reactivation: 'digests.tirbeo.com',
   notification_digest: 'digests.tirbeo.com',
   weekly_summary: 'digests.tirbeo.com',
-  security_tip: 'updates.tirbeo.com',
-  maintenance_notification: 'updates.tirbeo.com',
-  maintenance_complete: 'updates.tirbeo.com',
+  security_tip: 'digests.tirbeo.com',
+  maintenance_notification: 'digests.tirbeo.com',
+  maintenance_complete: 'digests.tirbeo.com',
 };
 
 /** True when this template should go out through Brevo. */

@@ -167,6 +167,16 @@ export async function sendSuspiciousLoginAlert(input: SuspiciousLoginAlertInput)
     }
 
     const location = resolveLoginLocation(input.headers ?? { get: () => null });
+    /* The attempts behind this sign-in, in words the mail can quote: how
+       many sign-ins failed on this account in the last 24 hours before
+       this one succeeded. Best-effort — a failed count reads as 0 rather
+       than blocking a security mail. */
+    let failedAttempts24h = 0;
+    try {
+      failedAttempts24h = await prisma.userLogin.count({
+        where: { userId: input.userId, success: false, createdAt: { gte: new Date(Date.now() - 24 * 3600_000) } },
+      });
+    } catch { failedAttempts24h = 0; }
     /* Deliver to the mailbox the person actually reads. The address a caller
        hands in is the account's login identity, and `<handle>@tirbeo.com` may
        be a name nobody checks — a "was that you?" sent there is a warning that
@@ -181,6 +191,7 @@ export async function sendSuspiciousLoginAlert(input: SuspiciousLoginAlertInput)
       device: describeDevice(input.userAgent),
       location,
       ipAddress: input.ip || 'Unknown',
+      count: String(failedAttempts24h),
     });
 
     // Audit + cooldown marker for the no-fingerprint path.

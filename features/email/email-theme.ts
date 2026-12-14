@@ -36,16 +36,14 @@ export const EDGE = '#DADCE0';
 export const BTN = '#0A84FF';
 export const LINK = '#0A84FF';
 export const DANGER = '#D93025';
-/* The palette is restrained by design: one action blue, one danger red, and a
-   graphite neutral for everything informational. The old per-family hues below
-   are kept only so any stray reference still resolves; TONE_BAND no longer uses
-   them for bands. */
+/* One colour per need in TONE_BAND: action blue, danger red, warning
+   orange, success teal, support green, welcome indigo, graphite neutral. */
 export const WARN = '#E8710A';
 export const SUPPORT = '#188038';
 export const SUCCESS = '#00838F';
 /** Neutral band for a mail that is neither an action nor an alarm. */
 export const INFO = '#5F6368';
-/** Retired per-family colours — no longer used for bands. */
+/** Welcome indigo — the first letter a person gets, its own colour. */
 export const BRAND = '#673AB7';
 export const WELCOME = '#3949AB';
 

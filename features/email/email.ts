@@ -517,7 +517,7 @@ export async function sendEmail(
   if (provider === 'brevo') {
     // Brevo accepts mail from its authenticated domains only; the marketing
     // identity defaults to the branded subdomain and can be overridden.
-    const brevoDomain = (process.env.BREVO_FROM_DOMAIN || 'updates.tirbeo.com').trim().toLowerCase();
+    const brevoDomain = (process.env.BREVO_FROM_DOMAIN || 'digests.tirbeo.com').trim().toLowerCase();
     const local = fromEmail.split('@')[0] || 'mails';
     if (!fromEmail.toLowerCase().endsWith(`@${brevoDomain}`)) {
       fromEmail = `${local}@${brevoDomain}`;
@@ -527,14 +527,17 @@ export async function sendEmail(
        (digests@), not inherit whoever triggered the sweep (team@), so filters
        and reply rules can trust one local part per mail family. */
     const DIGEST_LOCALS: Record<string, string> = {
-      notification_digest: 'digests',
-      weekly_summary: 'digests',
+      notification_digest: 'updates',
+      weekly_summary: 'updates',
     };
     const digestLocal = DIGEST_LOCALS[options?.templateName || ''];
     if (digestLocal && fromEmail.toLowerCase().endsWith(`@${brevoDomain}`)) {
       fromEmail = `${digestLocal}@${brevoDomain}`;
     }
   } else if (provider !== 'smtp') {
+    /* verifiedSender maps any unverified domain onto its verified twin
+       (mails.tirbeo.com), so Brevo-family mail without a Brevo key still
+       goes out from the machine-mail domain instead of dying on 403. */
     fromEmail = verifiedSender(fromEmail);
   }
   const fromName = options?.fromName || config?.fromName || 'Tirbeo';
@@ -800,13 +803,18 @@ async function sendViaBrevo(
      the canonical pair always goes out as registered. */
   const assigned = templateName ? BREVO_TEMPLATE_SENDER[templateName] : undefined;
   const requestedDomain = (fromEmail.split('@')[1] || '').toLowerCase();
-  const defaultDomain = (process.env.BREVO_FROM_DOMAIN || 'updates.tirbeo.com').trim().toLowerCase();
+  const defaultDomain = (process.env.BREVO_FROM_DOMAIN || 'digests.tirbeo.com').trim().toLowerCase();
   const senderKey = (assigned && BREVO_SENDER_BY_DOMAIN[assigned])
     ? assigned
     : BREVO_SENDER_BY_DOMAIN[requestedDomain]
       ? requestedDomain
       : defaultDomain;
-  const sender = BREVO_SENDER_BY_DOMAIN[senderKey] ?? BREVO_SENDER_BY_DOMAIN['updates.tirbeo.com'];
+  const canonical = BREVO_SENDER_BY_DOMAIN[senderKey] ?? BREVO_SENDER_BY_DOMAIN['digests.tirbeo.com'];
+  // No marketing.tirbeo.com domain exists: product mail rides the verified
+  // digests domain under the marketing mailbox.
+  const sender = (templateName === 'product_update' || templateName === 'reactivation')
+    ? { ...canonical, email: 'marketing@digests.tirbeo.com' }
+    : canonical;
   const body: Record<string, any> = {
     sender: { name: sender.name, email: sender.email },
     to: [{ email: to }],

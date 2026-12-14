@@ -33,10 +33,10 @@ const JOB_INTERVALS: Record<JobName, number> = {
   permanent_deletion: 23 * 3600_000, // daily
   deletion_sweep:    23 * 3600_000,  // daily
   push_prune:        23 * 3600_000,  // daily
-  reactivation:      23 * 3600_000,  // ~daily
-  tips:              23 * 3600_000,  // ~daily
-  behavioral_email_sweep: 23 * 3600_000,  // ~daily — incomplete journeys + repeated errors
-  behavioral_ai_scan: 55 * 60_000,      // hourly — AI scan of recent activity (any host: cron, request gate, or worker)
+  reactivation:      6 * 3600_000,   // every 6h — milestone claims make re-runs idempotent, day precision is enough
+  tips:              30 * 60_000,     // every 30 min — the sweep itself enforces 3-21 day per-account spacing
+  behavioral_email_sweep: 30 * 60_000,  // every 30 min — incomplete journeys + repeated errors (caps inside decide)
+  behavioral_ai_scan: 10 * 60_000,     // every 10 min — AI/bulk analysis of recent activity (any host: cron, request gate, or worker)
   cdn_purge:         23 * 3600_000,  // ~daily — CDN trash + self-destruct sweep
 };
 
@@ -214,6 +214,12 @@ export const JOB_DEFS: [JobName, () => Promise<void>][] = [
     const { runRecentActivitySweep, runAiBehavioralScan } = await import('@/features/email/behavioral-email');
     await runRecentActivitySweep(50);
     await runAiBehavioralScan();
+    /* Also drain a bounded slice of the durable queue here: on serverless
+       hosts this 15-minute Cloudflare fire is the queue's main drain
+       alongside event-path passes. Leftovers persist as rows and the
+       next fire continues — never lost, just deferred. */
+    const { runBehavioralWorkerOnce } = await import('@/features/email/behavioral-worker');
+    await runBehavioralWorkerOnce({ limit: 5 }).catch(() => null);
   }],
 ];
 
@@ -250,8 +256,9 @@ export async function runDueJobs(): Promise<{ job: string; ran: boolean; duratio
 /**
  * The sweep for callers that sit on the request path.
  *
- * A request is not a scheduler. Every job here runs on a 12–23 hour interval,
- * so asking the database "is anything due" more than once every few minutes per
+ * A request is not a scheduler. Most jobs here run on 12–23 hour intervals
+ * (the behavioral/tips jobs on 10–30 minutes), so asking the database
+ * "is anything due" more than once every few minutes per
  * instance cannot change the answer — it only takes a connection from the pool
  * the request itself is waiting on. The stamp is set before the sweep starts, so
  * two requests in the same millisecond do not both go.

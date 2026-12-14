@@ -217,61 +217,104 @@ export async function nextUnsentTip(userId: string): Promise<AccountTip | null> 
   return candidates[Math.floor(Math.random() * candidates.length)];
 }
 
+/** Band colour follows the tip's need, never blue for everything:
+    an assigned password or live security events are red, a missing
+    protection is orange, stale-session housekeeping is neutral. */
+export function tipTone(tipId: string): 'security' | 'warning' | 'info' {
+  if (tipId === 'set-password' || tipId === 'review-security-events') return 'security';
+  if (tipId === 'review-sessions') return 'info';
+  return 'warning';
+}
+
+/** Up to this many missing protections go in one email. A fresh account can
+ *  miss six or seven of them; one letter with the list is not spam, six
+ *  letters in one day is. */
+const MAX_TIPS_PER_EMAIL = 6;
+
+const esc = (text: string): string =>
+  text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+/**
+ * Send ONE email that lists every protection this account still lacks.
+ *
+ * Two rules keep this from becoming spam, and both are enforced here — not in
+ * the callers. The behavioural scan runs in several places (the AI sweep, the
+ * per-user brain, the periodic sweep), so a spacing rule that lives in one of
+ * them only protects one of them:
+ *
+ *   1. At most one tips email per account in the 3–21 day window below.
+ *   2. Every missing tip goes into that one email and is logged, so the next
+ *      email cannot be "the same kind of tip" again.
+ *
+ * The AI is deliberately not used here: one letter with several separate
+ * actions cannot be generated from a single action URL, and a fixed, accurate
+ * letter beats a model that invents urgency (the old AI subject "Action needed
+ * for your Tirbeo account" reached real inboxes for a purely optional tip).
+ */
 export async function sendNextTipForUser(userId: string): Promise<boolean> {
   try {
     const prefs = await loadNotificationPrefs(userId);
     if (!tipsEligible(prefs)) return false;
 
-    const tip = await nextUnsentTip(userId);
-    if (!tip) return false;
+    const [tips, sent, lastSent, user] = await Promise.all([
+      computeTips(userId),
+      prisma.userTipLog.findMany({ where: { userId }, select: { tipId: true } }),
+      prisma.userTipLog.findFirst({ where: { userId }, orderBy: { sentAt: 'desc' }, select: { sentAt: true } }),
+      prisma.user.findUnique({ where: { id: userId }, select: { email: true, createdAt: true } }),
+    ]);
+    if (!user?.email || tips.length === 0) return false;
 
-    const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true, profile: { select: { name: true } } } });
-    if (!user?.email) return false;
+    /* The spacing gate lives here so every caller honours it. Without it the
+       behavioural scans sent a fresh tip whenever they ran — the log shows
+       seven tips to one account inside twenty minutes. */
+    const dueAt = nextTipDueAt(userId, lastSent ? new Date(lastSent.sentAt).getTime() : 0, user.createdAt);
+    if (Date.now() < dueAt) return false;
 
-    const { sendEmail } = await import('@/features/email/email');
+    const sentIds = new Set(sent.map((s) => s.tipId));
+    const missing = tips.filter((tip) => !sentIds.has(tip.id)).slice(0, MAX_TIPS_PER_EMAIL);
+    if (missing.length === 0) return false;
+
+    const { sendTemplateEmail } = await import('@/features/email/email');
     const { getDashboardBaseUrl } = await import('@/config/app-urls');
     const { primaryEmailForUser } = await import('@/features/notifications/notifications');
-    // The mailbox the person reads, when the account has one — a tip mailed to
-    // a login handle is a tip nobody sees.
+    const actionUrl = `${getDashboardBaseUrl()}/settings/security`;
     const to = (await primaryEmailForUser(userId).catch(() => null)) || user.email;
-    // Fully autonomous content: AI writes subject and body for every tip.
-    // No fixed-template send. If AI is off or fails, hold: nothing is
-    // logged as sent and no fixed mail goes out. The next sweep retries.
-    // Facts sent to AI are only the tip topic and its link, never secrets.
-    const { isEmailAiConfigured, generateEmailCopy } = await import('@/features/email/email-ai');
-    if (!isEmailAiConfigured()) return false;
-    const actionUrl = `${getDashboardBaseUrl()}${tip.path}`;
-    let copy;
-    try {
-      copy = await generateEmailCopy({
-        task: 'generate', effort: 'cheap',
-        event: `account tip ${tip.id}`,
-        instruction: [
-          'Write a short, friendly account tip email.',
-          'Use only these facts:', JSON.stringify({ topic: tip.title, detail: tip.body, actionUrl, actionLabel: tip.actionLabel }),
-          'Include one button block labeled with the action label.',
-          'Never ask for a password or a code. Keep one clear next step.',
-        ].join(' '),
-      });
-    } catch (e) {
-      const { isRateLimitedError } = await import('@/features/email/email-ai');
-      if (isRateLimitedError(e)) throw e;
-      return false;
-    }
-    const { renderEmailCopy } = await import('@/features/email/email-render-copy');
-    const rendered = renderEmailCopy(
-      { subject: copy.subject, blocks: copy.blocks },
-      { tone: 'brand', actionUrl, unsubscribeUrl: '', logo: '' },
-    );
-    const result = await sendEmail(to, rendered.subject, rendered.html, {
-      templateName: 'security_tip',
-      userId,
-      metadata: { tipId: tip.id, aiGenerated: true },
-    }).catch(() => ({ success: false } as any));
-    if (!result.success) return false;
 
-    await prisma.userTipLog.create({ data: { userId, tipId: tip.id } }).catch(() => {});
-    console.log(`[TIPS] Sent '${tip.id}' to ${to}`);
+    const tipsHtml = missing.map((tip) => {
+      const url = `${getDashboardBaseUrl()}${tip.path}`;
+      return (
+        `<p style="margin:26px 0 6px;font-size:16px;line-height:24px;font-weight:bold;color:#202124">${esc(tip.title)}</p>`
+        + `<p style="margin:0 0 12px;font-size:15px;line-height:24px;color:#5f6368">${esc(tip.body)}</p>`
+        + `<p style="margin:0"><a href="${esc(url)}" style="display:inline-block;padding:11px 18px;font-size:14px;line-height:18px;font-weight:bold;color:#FFFFFF;background:#1a73e8;border-radius:6px;text-decoration:none">${esc(tip.actionLabel)}</a></p>`
+      );
+    }).join('\n');
+
+    const subject = missing.length === 1
+      ? missing[0].title
+      : 'A few quick ways to secure your Tirbeo account';
+    const tipIntro = missing.length === 1
+      ? 'one security setting on your account is not turned on yet.'
+      : `here are ${missing.length} protections your account has not set up yet, all in this one email.`;
+
+    const res = await sendTemplateEmail(to, 'security_tip', {
+      tipTitle: subject,
+      tipIntro,
+      tipsHtml,
+      actionUrl,
+      actionLabel: 'Open security settings',
+      tipBody: '',
+    }, {
+      userId,
+      rawVars: ['tipsHtml'],
+      metadata: { tipIds: missing.map((tip) => tip.id), aiGenerated: false, combined: missing.length > 1 },
+    }).catch(() => null);
+    if (!res?.success) return false;
+
+    await prisma.userTipLog.createMany({
+      data: missing.map((tip) => ({ userId, tipId: tip.id })),
+      skipDuplicates: true,
+    }).catch(() => {});
+    console.log(`[TIPS] Sent ${missing.length} tip${missing.length === 1 ? '' : 's'} to ${to} (${missing.map((t) => t.id).join(', ')})`);
     return true;
   } catch (err: any) {
     console.error('[TIPS] sendNextTipForUser failed:', err?.message);
@@ -306,10 +349,31 @@ export async function runAutoTipsSweep() {
     const lastSent = new Map(lastSentRows.map((row) => [row.userId, new Date(row.lastSentAt).getTime()]));
 
     const now = Date.now();
+    const due = eligible.filter(
+      (u) => now >= nextTipDueAt(u.id, lastSent.get(u.id) || 0, u.createdAt),
+    );
+    /* Bounded pass: at most MAX_PER_SWEEP sends, 3 at a time. Each send is
+       an AI generation (seconds), so a serial sweep over every due account
+       made one cron hit take minutes; the sweep runs every few minutes,
+       so a capped pass still clears the backlog fast. */
+    const MAX_PER_SWEEP = 10;
     let sentCount = 0;
-    for (const user of eligible) {
-      if (now < nextTipDueAt(user.id, lastSent.get(user.id) || 0, user.createdAt)) continue;
-      if (await sendNextTipForUser(user.id)) sentCount++;
+    let stop = false;
+    for (let i = 0; i < due.length && sentCount < MAX_PER_SWEEP && !stop; i += 3) {
+      const chunk = due.slice(i, i + 3);
+      const results = await Promise.all(chunk.map(async (user) => {
+        try {
+          return await sendNextTipForUser(user.id);
+        } catch (e: any) {
+          // One account's failure must not starve the rest of the sweep;
+          // a rate limit stops this pass, the next pass picks up the rest.
+          const { isRateLimitedError } = await import('@/features/email/email-ai').catch(() => ({ isRateLimitedError: () => false } as any));
+          if (isRateLimitedError(e)) stop = true;
+          else console.error('[TIPS] tip failed for user:', e?.message);
+          return false;
+        }
+      }));
+      sentCount += results.filter(Boolean).length;
     }
     if (sentCount > 0) console.log(`[TIPS] Sweep complete — ${sentCount} tip${sentCount === 1 ? '' : 's'} sent`);
   } catch (err: any) {
@@ -321,7 +385,7 @@ let tipsTimeout: ReturnType<typeof setTimeout> | null = null;
 
 // Checking often is what makes a random minute-of-day mean anything: with an
 // hourly check the jitter below would be rounded up to the next hour.
-const SWEEP_EVERY_MS = 15 * 60_000;
+const SWEEP_EVERY_MS = 5 * 60_000;
 
 function scheduleNextSweep() {
   if (tipsTimeout) clearTimeout(tipsTimeout);

@@ -78,7 +78,9 @@ export type RenderCopyOptions = {
  * no button.
  */
 export function renderEmailCopy(copy: EmailCopy, options: RenderCopyOptions = {}): RenderedMail {
-  const tone = options.tone ?? 'brand';
+  // The model may choose the colour family and the header shape. Caller
+  // options win, so a fixed template keeps its own look.
+  const tone = options.tone ?? copy.design?.tone ?? 'brand';
   const blocks: string[] = [];
 
   for (const block of copy.blocks as EmailBlock[]) {
@@ -117,6 +119,8 @@ export function renderEmailCopy(copy: EmailCopy, options: RenderCopyOptions = {}
     sub: options.intro ? options.intro : undefined,
     preheader: options.preheader || copy.subject,
     tone,
+    hero: copy.design?.hero,
+    density: copy.design?.density,
     blocks,
   }).replace('{{unsubscribeSection}}', options.unsubscribeUrl ? unsubscribeSection(options.unsubscribeUrl) : '');
 

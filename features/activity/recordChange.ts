@@ -47,4 +47,11 @@ export async function recordChange(input: {
       },
     })
     .catch((e) => console.error('[ACTIVITY]', e?.message));
+
+  // Every activity counts toward the user's own autonomous check. The third
+  // activity in a short window queues an analysis; no staff action needed.
+  try {
+    const { noteUserActivity } = await import('@/features/email/behavioral-worker');
+    noteUserActivity(input.userId);
+  } catch { /* the periodic all-user loop still covers this account */ }
 }

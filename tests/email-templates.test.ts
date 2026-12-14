@@ -80,7 +80,8 @@ const VARS: Record<string, string> = {
   actionLabel: 'View account',
   actionUrl: 'https://tirbeo.com/account',
   tipTitle: 'Connect your domain',
-  tipBody: 'Point a CNAME at Tirbeo and go live.',
+  tipIntro: 'here is one protection your account has not set up yet.',
+  tipsHtml: '<p>Point a CNAME at Tirbeo and go live.</p>',
   statusType: 'suspended for 7 days',
   suspendedUntil: '3 Mar 2026, 09:00 UTC',
   suspendedNextStep: 'You cannot sign in until then',
@@ -217,6 +218,49 @@ describe('catalogue', () => {
     for (const [name, tpl] of Object.entries(all)) {
       expect({ name, subject: tpl.subject.length > 0 }).toEqual({ name, subject: true });
     }
+  });
+});
+
+describe('band colour follows the need', () => {
+  /* The strip is the severity signal: red at-risk, orange look-at-this,
+     teal finished-well, green conversation, indigo welcome, blue only
+     for codes/brand actions, graphite for neutral notices. */
+  const BANDS: Record<string, string> = {
+    suspicious_login: '#D93025',
+    login_assistance: '#D93025',
+    security_activity_assistance: '#D93025',
+    otp_assistance: '#E8710A',
+    password_reset_assistance: '#E8710A',
+    security_tip: '#E8710A',
+    password_changed: '#00838F',
+    support_reply: '#188038',
+    welcome: '#3949AB',
+    login_otp: '#0A84FF',
+    notification_digest: '#5F6368',
+    // Offline milestones: gentle blue at a week, orange at a month,
+    // quiet graphite at a year — one mail per mark, never a repeat.
+    reactivation: '#0A84FF',
+    reactivation_month: '#E8710A',
+    reactivation_year: '#5F6368',
+  };
+
+  const bandOf = (html: string): string | null =>
+    html.match(/class="mail-band"[^>]*bgcolor="([^"]+)"/)?.[1] ?? null;
+
+  it('paints each family\'s band from the theme palette', async () => {
+    clearTemplateCache();
+    const all = await buildTemplates(LOGO);
+    for (const [slug, hex] of Object.entries(BANDS)) {
+      expect({ slug, band: bandOf(all[slug]!.html) }).toEqual({ slug, band: hex });
+    }
+  });
+
+  it('does not paint security mail blue, and bands actually differ', async () => {
+    const all = await buildTemplates(LOGO);
+    expect(bandOf(all['suspicious_login']!.html)).not.toBe('#0A84FF');
+    expect(bandOf(all['login_assistance']!.html)).not.toBe('#0A84FF');
+    const bands = new Set(Object.keys(BANDS).map((s) => bandOf(all[s]!.html)));
+    expect(bands.size).toBeGreaterThanOrEqual(5);
   });
 });
 

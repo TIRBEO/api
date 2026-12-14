@@ -26,11 +26,15 @@ import {
   compositeNeedScore,
   isQuietTime,
   isImportantRule,
+  shouldRunAiAnalysis,
+  shouldQueueBulkAnalysis,
+  BULK_ACTIVITY_THRESHOLD,
   senderForTemplate,
   mergeBehavioralConfig,
   DEFAULT_BEHAVIORAL_CONFIG,
 } from '../features/email/behavioral-email';
 import { behavioralBackoffMs, behavioralIssueKey } from '../features/email/behavioral-worker';
+import { tipTone } from '../features/users/tips';
 
 const base = {
   enabled: true,
@@ -170,5 +174,44 @@ describe('important-mail guard', () => {
     expect(isImportantRule('failed_login_attempts')).toBe(true);
     expect(isImportantRule('potential_compromise')).toBe(true);
     expect(isImportantRule('incomplete_profile')).toBe(false);
+  });
+});
+
+describe('AI gating', () => {
+  it('stays quiet until at least 2 signal points accumulate', () => {
+    expect(shouldRunAiAnalysis({})).toBe(false);
+    expect(shouldRunAiAnalysis({ failedLogins24h: 1 })).toBe(false);
+    expect(shouldRunAiAnalysis({ failedLogins24h: 1, resetRequests24h: 1 })).toBe(true);
+  });
+});
+
+describe('per-need mail bands', () => {
+  it('tip band follows the tip kind, never brand-blue for everything', () => {
+    expect(tipTone('set-password')).toBe('security');
+    expect(tipTone('review-security-events')).toBe('security');
+    expect(tipTone('enable-2fa')).toBe('warning');
+    expect(tipTone('add-passkey')).toBe('warning');
+    expect(tipTone('backup-codes')).toBe('warning');
+    expect(tipTone('recovery-email')).toBe('warning');
+    expect(tipTone('add-phone')).toBe('warning');
+    expect(tipTone('verify-email')).toBe('warning');
+    expect(tipTone('review-sessions')).toBe('info');
+  });
+});
+
+describe('bulk-activity trigger', () => {
+  it('queues an analysis only once a bulk of unanalyzed activities accumulates', () => {
+    expect(BULK_ACTIVITY_THRESHOLD).toBe(3);
+    expect(shouldQueueBulkAnalysis(0)).toBe(false);
+    expect(shouldQueueBulkAnalysis(1)).toBe(false);
+    expect(shouldQueueBulkAnalysis(2)).toBe(false);
+    expect(shouldQueueBulkAnalysis(3)).toBe(true);
+    expect(shouldQueueBulkAnalysis(25)).toBe(true);
+    expect(shouldQueueBulkAnalysis(Number.NaN)).toBe(false);
+  });
+
+  it('respects an explicit threshold override', () => {
+    expect(shouldQueueBulkAnalysis(2, 2)).toBe(true);
+    expect(shouldQueueBulkAnalysis(4, 5)).toBe(false);
   });
 });

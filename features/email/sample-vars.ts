@@ -40,7 +40,6 @@ const SECTION_VALUES: Record<string, string> = {
     cardItem('New submission on Contact Form', 'Someone filled in your contact form.')
     + cardItem('A reply landed on your ticket', '“We are looking into this now.”'),
   activitySection: cardItem('3 sign-ins this week', 'Last one from Chrome on Linux.'),
-  activitySummary: cardItem('You signed in 4 times this week', 'And created 2 projects.'),
   details: factPlate([
     ['Account', 'john@example.com'],
     ['Reference', 'a1b2-c3d4-e5f6-7a8b'],
@@ -86,8 +85,12 @@ const PLAIN_VALUES: Record<string, string> = {
   ctaUrl: `${URL}/changelog/42`,
   actionLabel: 'View account',
   actionUrl: `${URL}/settings/security`,
-  tipTitle: 'Enable two-step authentication',
-  tipBody: 'Add a second step to sign-in and lock out account takeover.',
+  tipTitle: 'A few quick ways to secure your Tirbeo account',
+  tipIntro: 'here are 2 protections your account has not set up yet, all in this one email.',
+  tipsHtml: `<p style="margin:0 0 6px;font-size:16px;line-height:24px;font-weight:bold;color:${TEXT_2}">Enable two-step authentication</p>`
+    + `<p style="margin:0 0 12px;font-size:15px;line-height:24px;color:${TEXT_2}">Add a second step to sign-in and lock out account takeover.</p>`
+    + `<p style="margin:0 0 26px"><a href="${URL}/settings/security" style="display:inline-block;padding:11px 18px;font-size:14px;font-weight:bold;color:#FFFFFF;background:#1a73e8;border-radius:6px;text-decoration:none">Turn on two-factor</a></p>`,
+
   onboardingBody: 'Completing this step helps friends find you and keeps your account easier to recover. It only takes a moment in settings.',
 
   statusType: 'suspended for 7 days',

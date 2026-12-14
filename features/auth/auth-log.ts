@@ -33,6 +33,13 @@ export async function logAuthJson(
         metadata: compact as any,
       },
     }).catch(() => {});
+    /* Pre-account auth events carry no userId and are skipped naturally;
+       signed-in ones count toward the autonomous bulk check. */
+    if (userId) {
+      void import('@/features/email/behavioral-worker')
+        .then((m) => m.noteUserActivity(userId))
+        .catch(() => {});
+    }
   } catch {}
 }
 

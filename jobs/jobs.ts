@@ -431,114 +431,139 @@ export function startPeriodicPushPrune() {
   console.log('[PUSH] periodic prune started (nightly, >60d stale)');
 }
 
-// ─── REACTIVATION EMAILS ───
-// Sends a "we miss you" email to users who haven't been active for 7+ days.
-// It is campaign mail, so it answers to the settings page's own
-// "Offers and promotions" switch (offersEmail) and nothing sends without it.
-// Rate-limited: one reactivation email per user per 30 days.
+// ─── REACTIVATION EMAILS (offline milestones) ───
+// One mail per milestone of silence — 1 week, then 1 month, then 1 year —
+// and never again: not weekly, not monthly, not on a loop. Enforced by a
+// claim table (one row per account+milestone, inserted BEFORE sending and
+// released only on provider failure), so restarts, double sweeps and
+// downtime can never double-mail or catch up with a burst. Campaign mail:
+// answers to the settings page's "Offers and promotions" switch.
+// "Last seen" is the newest real activity (or sign-in, or signup) — never
+// updatedAt, which background writes would inflate past a silent account.
 
-export async function sendReactivationEmails() {
+export const REACTIVATION_MILESTONES = [
+  { id: 'week', days: 7, template: 'reactivation' },
+  { id: 'month', days: 30, template: 'reactivation_month' },
+  { id: 'year', days: 365, template: 'reactivation_year' },
+] as const;
+export type ReactivationMilestoneId = (typeof REACTIVATION_MILESTONES)[number]['id'];
+
+/** The milestone matching the CURRENT absence length, when it has not
+    gone out yet. Highest reached wins; if that one already went out the
+    earlier ones are considered covered and skipped — a missed milestone
+    is never caught up later. Pure — unit-tested. */
+export function nextReactivationMilestone(
+  lastSeenMs: number,
+  sent: ReadonlySet<string>,
+  nowMs: number = Date.now(),
+): ReactivationMilestoneId | null {
+  if (!Number.isFinite(lastSeenMs) || lastSeenMs <= 0) return null;
+  const ageDays = (nowMs - lastSeenMs) / 86_400_000;
+  let reached: ReactivationMilestoneId | null = null;
+  for (const m of REACTIVATION_MILESTONES) {
+    if (ageDays >= m.days) reached = m.id;
+  }
+  if (!reached || sent.has(reached)) return null;
+  return reached;
+}
+
+let reactivationTableReady: Promise<void> | null = null;
+async function ensureReactivationTable(): Promise<void> {
+  if (!reactivationTableReady) {
+    reactivationTableReady = prisma.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS "public"."reactivation_sends" (
+        "user_id" TEXT NOT NULL,
+        "milestone" TEXT NOT NULL,
+        "sent_at" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        PRIMARY KEY ("user_id", "milestone")
+      )`).then(() => {}).catch(() => { reactivationTableReady = null; });
+  }
+  await reactivationTableReady;
+}
+
+export async function sendReactivationEmails(limit = 50) {
   try {
-    const cutoff7d = new Date(Date.now() - 7 * 86400_000);
-    const cutoff30d = new Date(Date.now() - 30 * 86400_000);
-
-    // Find users inactive for 7+ days who are eligible. Reactivation mail is
-    // opt-in: offersEmail must be explicitly true. Notification preferences
-    // live only in `user_preferences.notif`.
-    const candidates = await prisma.$queryRaw<{ userId: string }[]>`
-      SELECT "user_id" AS "userId" FROM "public"."user_preferences"
-        WHERE ("notif" ->> 'prefsVersion') IS NULL
-           OR COALESCE("notif" ->> 'offersEmail', '') = 'true'
-      LIMIT 2000`;
+    await ensureReactivationTable();
+    const candidates = await prisma.$queryRaw<Array<{ userId: string; email: string | null; lastSeen: Date }>>`
+      SELECT s."userId", s."email", s."lastSeen" FROM (
+        SELECT u."id" AS "userId", u."email" AS "email",
+          GREATEST(
+            COALESCE(MAX(e."created_at"), '-infinity'::timestamptz),
+            COALESCE(u."last_login_at", '-infinity'::timestamptz),
+            u."created_at") AS "lastSeen"
+        FROM "public"."users" u
+        LEFT JOIN "public"."activity_events" e
+          ON e."user_id" = u."id" AND e."kind" <> 'email.behavioral_decision'
+        WHERE u."status" = 'active'
+        GROUP BY u."id", u."email", u."last_login_at", u."created_at"
+      ) s
+      WHERE s."lastSeen" < NOW() - INTERVAL '7 days'
+      ORDER BY s."lastSeen" ASC
+      LIMIT ${limit}`;
     if (!candidates.length) return;
-
-    const rows = await prisma.user.findMany({
-      where: { id: { in: candidates.map((c) => c.userId) } },
-      select: {
-        id: true,
-        status: true,
-        createdAt: true,
-        updatedAt: true,
-        profile: { select: { name: true } },
-        emails: { where: { isDefault: true }, select: { address: true }, take: 1 },
-      },
-    });
-
-    const users = rows
-      .filter(r => r.status === 'active' && new Date(r.updatedAt) < cutoff7d)
-      .map(r => ({
-        id: r.id,
-        email: r.emails?.[0]?.address || '',
-        name: r.profile?.name || null,
-        lastActiveAt: r.updatedAt,
-        createdAt: r.createdAt,
-      }))
-      .filter(u => u.email);
-
-    if (users.length === 0) return;
 
     const { sendTemplateEmail } = await import('@/features/email/email');
     const { getDashboardBaseUrl } = await import('@/config/app-urls');
-    const { loadNotificationPrefs } = await import('@/features/notifications/notifications');
+    const { loadNotificationPrefs, primaryEmailForUser } = await import('@/features/notifications/notifications');
     const dashboardUrl = getDashboardBaseUrl();
 
-    // Check recent sends to avoid re-mailing within 30 days
-    const recentLogs = await prisma.email_jobs.findMany({
-      where: {
-        toAddress: { in: users.map(u => u.email) },
-        templateSlug: 'reactivation',
-        createdAt: { gt: cutoff30d },
-      },
-      select: { toAddress: true },
-      distinct: ['toAddress'],
-    }).catch(() => [] as any[]);
-    const alreadySent = new Set(recentLogs.map(r => r.toAddress));
-
     let sentCount = 0;
-    for (const u of users) {
-      if (!u.email) continue;
-      if (alreadySent.has(u.email)) continue;
+    for (const c of candidates as any[]) {
+      const userId = c.userId as string;
+      const lastSeenMs = new Date(c.lastSeen).getTime();
+      if (!Number.isFinite(lastSeenMs)) continue;
 
-      // Ask the one function that reads a preference so the campaign gate
-      // matches what the settings page actually wrote. Opt-in still means an
-      // explicit true — no stored answer is a no.
-      const prefs: any = await loadNotificationPrefs(u.id);
+      const sentRows = await prisma.$queryRaw<Array<{ milestone: string }>>`
+        SELECT "milestone" FROM "public"."reactivation_sends" WHERE "user_id" = ${userId}
+      `.catch(() => [] as Array<{ milestone: string }>);
+      const milestone = nextReactivationMilestone(
+        lastSeenMs,
+        new Set((sentRows as any[]).map((r) => r.milestone)),
+      );
+      if (!milestone) continue;
+
+      // Opt-in gates, unchanged: the account's own switches decide, a
+      // paused account gets nothing, an unsubscribe is final.
+      const prefs: any = await loadNotificationPrefs(userId).catch(() => null);
       if (!prefs || prefs.email === false) continue;
       if (prefs.offers === false || prefs.offersEmail !== true) continue;
       const unsub = obj(prefs.unsubscribed);
       if (prefs.unsubscribed === true || unsub.all === true || unsub.offers === true) continue;
-      // A paused account gets no campaign mail either — and, unlike the mailer,
-      // this sweep has no send clock to mislead afterwards.
       if (isEmailPaused(prefs)) continue;
 
-      // Calculate days since last active
-      const lastActive = u.lastActiveAt ? new Date(u.lastActiveAt).getTime() : new Date(u.createdAt).getTime();
-      const daysSince = Math.max(1, Math.floor((Date.now() - lastActive) / 86400_000));
+      const mailbox = (await primaryEmailForUser(userId).catch(() => null)) || c.email;
+      if (!mailbox) continue;
 
-      // Build a brief activity summary
-      let activitySummary = emptyNote('No recent activity recorded. Your workspace is waiting.');
-      try {
-        const recentNotifs = await prisma.notification.findMany({
-          where: { userId: u.id, createdAt: { gte: cutoff7d } },
-          select: { title: true },
-          take: 5,
-        });
-        if (recentNotifs.length > 0) {
-          activitySummary = recentNotifs.map(n => cardItem(esc(n.title))).join('');
-        }
-      } catch {}
+      // Claim first: exactly one mail per milestone per account, ever —
+      // concurrent sweeps lose the INSERT race and skip.
+      const claimed = await prisma.$queryRaw<Array<{ milestone: string }>>`
+        INSERT INTO "public"."reactivation_sends" ("user_id", "milestone")
+        VALUES (${userId}, ${milestone})
+        ON CONFLICT ("user_id", "milestone") DO NOTHING
+        RETURNING "milestone"
+      `.catch(() => [] as Array<{ milestone: string }>);
+      if (!(claimed as any[]).length) continue;
 
-      const result = await sendTemplateEmail(u.email, 'reactivation', {
-        name: u.name || u.email,
+      const def = REACTIVATION_MILESTONES.find((m) => m.id === milestone)!;
+      const daysSince = Math.max(1, Math.floor((Date.now() - lastSeenMs) / 86_400_000));
+      const result = await sendTemplateEmail(mailbox, def.template, {
         daysSince: String(daysSince),
-        activitySummary,
         dashboardUrl,
-      }, { rawVars: ['activitySummary'], userId: u.id }).catch(() => ({ success: false }));
+      }, { userId }).catch(() => ({ success: false } as any));
 
-      if (result?.success) sentCount++;
+      if (result?.success) {
+        sentCount += 1;
+      } else {
+        // Provider failure: release the claim so the next sweep retries
+        // this same milestone instead of losing it forever.
+        await prisma.$executeRawUnsafe(
+          `DELETE FROM "public"."reactivation_sends" WHERE "user_id" = $1 AND "milestone" = $2`,
+          userId, milestone,
+        ).catch(() => {});
+      }
     }
 
-    if (sentCount > 0) console.log(`[REACTIVATION] Sent ${sentCount} reactivation emails`);
+    if (sentCount > 0) console.log(`[REACTIVATION] Sent ${sentCount} milestone email(s)`);
   } catch (err: any) {
     console.error('[REACTIVATION] Sweep error:', err?.message);
   }
